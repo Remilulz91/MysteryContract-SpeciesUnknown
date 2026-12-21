@@ -111,8 +111,8 @@ function checkBoards()
         return
     end
     BOARD.retries = 0
-    if good then log("CHECK: OK") return end
-    planB(terminals, pages)
+    if good then log("CHECK: OK") else planB(terminals, pages) end
+    if #pages > 0 then checkCapture(terminals, pages) end
 end
 
 function planB(terminals, pages)
@@ -128,6 +128,11 @@ function planB(terminals, pages)
     local card = drawCard(list)
     if not card then log("PLAN B: no contract to start from") return end
     log("PLAN B: contract no. %d becomes the mystery contract: %s", n, describe(card))
+    placeCard(n, card, terminals, pages, "PLAN B")
+end
+
+-- the contract no. n of the boards becomes card, its card is drawn again
+function placeCard(n, card, terminals, pages, why)
     for _, t in ipairs(terminals) do
         local arr = readProp(t, "generatedContracts")
         for i = 1, count(arr) do
@@ -144,7 +149,27 @@ function planB(terminals, pages)
             local ok = writeStruct(data, card)
             local ok2, err = pcall(function() w:Setup(data) end)
             pcall(dressCard, w)
-            log("PLAN B: card %s, redrawn: %s", ok and "kept" or "NOT KEPT", ok2 and "yes" or tostring(err))
+            log("%s: card %s, redrawn: %s", why, ok and "kept" or "NOT KEPT", ok2 and "yes" or tostring(err))
+            if card.ContractType ~= TYPE_CAPTURE and readProp(w, "LockCapture") == true then
+                local ok3 = pcall(function()
+                    w.LockCapture = false
+                    w:UpdateUnavailableVisibility()
+                end)
+                log("%s: capture lock removed: %s", why, ok3 and "yes" or "NO")
+            end
         end
     end
+end
+
+-- A capture needs the shuttle's containment cell: without it the game locks the card, and the
+-- mystery contract could not be chosen. Known only once the save is loaded: checked here.
+function checkCapture(terminals, pages)
+    if readProp(pages[1], "CaptureUnlocked") ~= false then return end
+    local list = readList(readProp(terminals[1], "generatedContracts"))
+    local i = mysteryIndex(list)
+    if not i or list[i].ContractType ~= TYPE_CAPTURE then return end
+    local card = drawCard(list, true)
+    if not card then log("CAPTURE: not unlocked, no other contract to start from") return end
+    log("CAPTURE: not unlocked, drawn again: %s", describe(card))
+    placeCard(i, card, terminals, pages, "CAPTURE")
 end

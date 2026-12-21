@@ -1,4 +1,6 @@
 -- MysteryContract / mask.lua - What the lobby's boards show of the mystery contract.
+-- By default the objective, the danger level and the respawn tickets stay visible (to choose the
+-- equipment); with totalMystery = true they are "???" too.
 --
 -- Its contract holds a map (the one of the contract it was copied from) but the real one is drawn
 -- at departure: the boards show "Mystery contract" and "???" instead. Display only, each screen is
@@ -10,15 +12,20 @@ TEXTS = {
     title = { "Mystery contract", "Mission aléatoire" },
     unknown = { "???", "???" },
     modifiers = { "Modifiers: ???", "Modificateurs : ???" },
+    briefing = { "Objective, danger level and respawn tickets will be known on arrival.",
+        "L'objectif, le danger et les tickets de résurrection seront connus à l'arrivée." },
     place = { "The location will be known on arrival.", "Le lieu sera connu à l'arrivée." },
 }
 CARD_PATH = "/Game/Blueprints/Screens/Terminals/Contract/WBP_ContractCard.WBP_ContractCard_C"
 DETAIL_PATH = "/Game/Blueprints/Screens/Terminals/Contract/WBP_Contract_DetailPage.WBP_Contract_DetailPage_C"
 RECAP_PATH = "/Game/Blueprints/Screens/Terminals/Contract/WBP_Contract_RecapPage.WBP_Contract_RecapPage_C"
 MAPPAGE_PATH = "/Game/Blueprints/Screens/Terminals/Contract/WBP_Contract_MapDetailsPage.WBP_Contract_MapDetailsPage_C"
-V_VISIBLE, V_HIDDEN = 0, 2
+BRIEF_PATH = "/Game/Blueprints/UI/UMG_ObjectiveList.UMG_ObjectiveList_C"
+V_HIDDEN = 2
 
-MASK = { texts = {} }   -- texts: the game's own text of a block it does not fill again itself
+-- what the game had put, to give it back: texts it does not write again itself, colours of the
+-- pictures, visibility of the hidden parts
+MASK = { texts = {}, colours = {}, seen = {} }
 
 ---------------------------------------------------------------------------
 -- Language: { English, French } pairs
@@ -29,6 +36,7 @@ lang = "en"
 function detectLanguage(sample)
     local new = nil
     if cfg.language == "en" or cfg.language == "fr" then new = cfg.language
+    elseif sample == TEXTS.unknown[1] then return   -- already hidden: language known
     else
         local t = (sample or ""):lower()
         if t:find("^extraire") or t:find("^tuer") or t:find("^capturer") or t:find("^d.-truire") then new = "fr"
@@ -78,6 +86,55 @@ function setVisibility(w, v)
     return safe(function() return w:GetVisibility() end) == v
 end
 
+-- hidden (its place is kept), or as the game had it
+function hideIf(w, hide)
+    if not valid(w) then return false end
+    local key, cur = fullName(w), safe(function() return w:GetVisibility() end)
+    if hide then
+        if cur ~= V_HIDDEN then MASK.seen[key] = cur end
+        return setVisibility(w, V_HIDDEN)
+    end
+    if MASK.seen[key] then
+        if cur == V_HIDDEN then setVisibility(w, MASK.seen[key]) end
+        MASK.seen[key] = nil
+    end
+    return true
+end
+
+-- A picture made black, or as the game had it. v0.3 removed the pictures: the light background of
+-- the game's frames showed instead.
+function darkIf(w, dark)
+    if not valid(w) then return false end
+    local key = fullName(w)
+    local function colour()
+        local c = readProp(w, "ColorAndOpacity")
+        return c ~= nil and { R = readProp(c, "R"), G = readProp(c, "G"), B = readProp(c, "B"), A = readProp(c, "A") } or {}
+    end
+    local function black(c) return c.R == 0 and c.G == 0 and c.B == 0 end
+    local cur = colour()
+    if dark then
+        if black(cur) then return true end
+        if type(cur.R) == "number" then MASK.colours[key] = cur end
+        pcall(function() w:SetColorAndOpacity({ R = 0, G = 0, B = 0, A = 1 }) end)
+        return black(colour())
+    end
+    if MASK.colours[key] then
+        if black(cur) then pcall(function() w:SetColorAndOpacity(MASK.colours[key]) end) end
+        MASK.colours[key] = nil
+    end
+    return true
+end
+
+-- the bounty of the mystery contract: the danger level can be read in it
+function dressBounty(w)
+    if not cfg.totalMystery then return openBounty(w) end
+    local t = textOf(w)
+    if not t then return false end
+    if t:find("???", 1, true) then return true end
+    local new, n = t:gsub("%d[%d%s]*%d", "???", 1)
+    return n == 1 and setText(w, new)
+end
+
 -- "3750 $" -> "3750+ $": the drawn modifiers can only raise it
 function openBounty(w)
     local t = textOf(w)
@@ -113,16 +170,19 @@ end
 -- The card (boards and recap page)
 ---------------------------------------------------------------------------
 function dressCard(card)
-    local picture = readProp(card, "Bg_Img")
-    if not marked(readProp(card, "contractData")) then
-        setVisibility(picture, V_VISIBLE)
-        return
-    end
+    local mystery = marked(readProp(card, "contractData"))
+    local total = mystery and cfg.totalMystery == true
+    local picture = darkIf(readProp(card, "Bg_Img"), mystery)
+    local icon = hideIf(readProp(card, "contractType_CardIcon"), total)
+    local icons = hideIf(readProp(card, "modifiers_wbox"), total)   -- danger level, respawns
+    if not mystery then return end
     detectLanguage(textOf(readProp(card, "contract_type_txt")))
     report("card", {
         title = setText(readProp(card, "map_name_txt"), L(TEXTS.title)),
-        picture = setVisibility(picture, V_HIDDEN),
-        bounty = openBounty(readProp(card, "bounty_amout_txt")),   -- (the game's own spelling)
+        picture = picture,
+        bounty = dressBounty(readProp(card, "bounty_amout_txt")),   -- (the game's own spelling)
+        objective = not total or setText(readProp(card, "contract_type_txt"), L(TEXTS.unknown)),
+        icons = icon and icons,
     })
 end
 
@@ -187,20 +247,51 @@ function unknownLine(page, wanted)
     return ok1 and ok2
 end
 
+-- total mystery: "Difficulty (Danger II)" -> "Difficulty: ???", same for the respawn tickets
+function hideLines(page)
+    local box = readProp(page, "modifiers_scroll_box")
+    if not valid(box) then return false end
+    local all = true
+    for i = 0, (safe(function() return box:GetChildrenCount() end) or 0) - 1 do
+        local c = safe(function() return box:GetChildAt(i) end)
+        local label = valid(c) and part(c, "label_txt") or nil
+        local t = textOf(label)
+        if t and not t:find("???", 1, true) then
+            local new, n = t:gsub("%s*%(.*%)%s*$", lang == "fr" and " : ???" or ": ???")
+            all = setText(label, n == 1 and new or L(TEXTS.unknown)) and all
+            all = setText(part(c, "amount_txt"), "+ ???") and all
+            all = setVisibility(part(c, "icon_sizebox"), V_HIDDEN) and all
+        end
+    end
+    return all
+end
+
 function dressDetail(page, contract)
     local mystery = marked(contract)
+    local total = mystery and cfg.totalMystery == true
     if mystery then detectLanguage(textOf(readProp(page, "contract_type_txt"))) end
     swapTitle(page, "contract_number", mystery)
     local line = unknownLine(page, mystery)
-    local picture = setVisibility(readProp(page, "map_img"), mystery and V_HIDDEN or V_VISIBLE)
+    local picture = darkIf(readProp(page, "map_img"), mystery)
+    local icon = hideIf(readProp(page, "WBP_StartingBounty_CardIcon"), total)
+    local side = hideIf(readProp(page, "cur_modif_sizebox"), total)   -- icon of the selected line
     dressMapPage(mapPageOf(page), mystery)
     if not mystery then return false end
     report("contract page", {
         place = setText(readProp(page, "map_name_txt"), L(TEXTS.unknown)),
         picture = picture,
-        bounty = openBounty(readProp(page, "bounty_estimated_value")),
+        bounty = dressBounty(readProp(page, "bounty_estimated_value")),
         modifiers = line,
     })
+    if total then
+        report("contract page (total mystery)", {
+            objective = setText(readProp(page, "contract_type_txt"), L(TEXTS.unknown)),
+            briefing = setText(readProp(page, "contract_type_description_txt"), L(TEXTS.briefing)),
+            start = dressBounty(readProp(page, "starting_bounty_amount_txt")),
+            lines = hideLines(page),
+            icons = icon and side,
+        })
+    end
     return true
 end
 
@@ -220,9 +311,9 @@ function detailPageOf(map) return sibling(map, "WBP_Contract_MapDetailsPage", "W
 
 function dressMapPage(page, mystery)
     if not valid(page) then return end
-    setVisibility(readProp(page, "map_img"), mystery and V_HIDDEN or V_VISIBLE)
+    local picture = darkIf(readProp(page, "map_img"), mystery)
     if not mystery then return end
-    local r = {}
+    local r = { picture = picture }
     for _, n in ipairs({ "map_name_txt", "map_type_in_title_txt", "map_type", "map_location", "map_size",
         "map_destruction_method_txt" }) do r[n] = setText(readProp(page, n), L(TEXTS.unknown)) end
     r.description = setText(readProp(page, "map_description_txt"), L(TEXTS.place))
@@ -242,8 +333,26 @@ function dressRecap(page, contract)
     if not mystery then return false end
     report("accepted contract page", {
         place = setText(readProp(page, "location_value_txt"), L(TEXTS.unknown)),
-        bounty = openBounty(readProp(page, "bounty_estimated_amount_txt")),
+        bounty = dressBounty(readProp(page, "bounty_estimated_amount_txt")),
     })
+    if cfg.totalMystery then
+        report("accepted contract page (total mystery)", {
+            objective = setText(readProp(page, "contract_type_txt"), L(TEXTS.unknown)),
+            briefing = setText(readProp(page, "contract_type_description_txt"), L(TEXTS.briefing)),
+        })
+    end
+    return true
+end
+
+---------------------------------------------------------------------------
+-- The brief (Tab), in the lobby: total mystery only
+---------------------------------------------------------------------------
+function dressBrief(list, contract)
+    local mystery = marked(contract)   -- no longer marked once in the mission: everything is shown
+    local icon = hideIf(readProp(list, "ImgContractType"), mystery)
+    local lines = hideIf(readProp(list, "WrapBox_Modifier"), mystery)
+    if not mystery then return false end
+    report("brief", { title = setText(readProp(list, "TxtContractType"), L(TEXTS.title)), icon = icon, lines = lines })
     return true
 end
 
@@ -297,4 +406,16 @@ function onMapPageSetup(ctx)
     if not valid(page) then return end
     local detail = detailPageOf(page)
     dressMapPage(page, detail ~= nil and marked(readProp(detail, "proxyContract")))
+end
+
+function onBriefSetup(ctx, contractParam)
+    local list = ctx:get()
+    if not valid(list) then return end
+    if dressBrief(list, contractParam:get()) then
+        again(list, function(l)
+            local gs = gameState()
+            local c = gs and readProp(gs, "Contract") or nil
+            if marked(c) then dressBrief(l, c) end
+        end)
+    end
 end
