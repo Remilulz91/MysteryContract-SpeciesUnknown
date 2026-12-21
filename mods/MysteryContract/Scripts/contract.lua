@@ -83,10 +83,21 @@ function readFieldNames(owner)
     end
 end
 
--- The mystery contract is recognised by TimeLimit: the game sets this field to 0 on every
--- contract and does not use it. Back to 0 when the contract is drawn: a mission never sees it.
-MARK = 9191
-function isMystery(c) return c ~= nil and c.TimeLimit == MARK end
+-- Our contracts are recognised by TimeLimit: the game sets this field to 0 on every contract and
+-- does not use it. Back to 0 when the contract is drawn: a mission never sees it.
+MARK, MARK_TOTAL = 9191, 9192
+-- one card per kind, in this order after the game's own ones
+KINDS = {
+    { mark = MARK, name = "mystery contract", option = "mysteryContract" },
+    { mark = MARK_TOTAL, name = "full random contract", option = "fullRandomContract" },
+}
+function wantedKinds()
+    local out = {}
+    for _, k in ipairs(KINDS) do if cfg[k.option] ~= false then out[#out + 1] = k end end
+    return out
+end
+function isTotal(c) return c ~= nil and c.TimeLimit == MARK_TOTAL end
+function isMystery(c) return c ~= nil and (c.TimeLimit == MARK or c.TimeLimit == MARK_TOTAL) end
 
 function modifiersBounty(c)
     local sum = 0

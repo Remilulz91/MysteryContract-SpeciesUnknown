@@ -1,11 +1,11 @@
--- MysteryContract / board.lua - One more contract on the boards.
+-- MysteryContract / board.lua - Two more contracts on the boards (one per kind, see KINDS).
 --
 -- The host's main terminal asks BP_Mission_FunctionLibrairy.GenerateContracts for its list, and the
--- shuttle's terminal shows the same one. Our contract is added to that list as the game hands it
--- over: the game then draws its card, on both boards, like the others.
+-- shuttle's terminal shows the same one. Our contracts are added to that list as the game hands it
+-- over: the game then draws their cards, on both boards, like the others.
 --
--- Plan B (the list was made before our hook was in, or the game drew no card for it): the last
--- contract of the list becomes the mystery contract, in place.
+-- Plan B (the list was made before our hook was in, or the game drew no card for them): the last
+-- contracts of the list become ours, in place.
 --
 -- WARNING: reading a TArray one past its end from Lua makes it GROW (UE4SS): always check #array.
 
@@ -36,8 +36,9 @@ function readList(arr)
     return out
 end
 
-function mysteryIndex(list)
-    for i, c in ipairs(list or {}) do if isMystery(c) then return i end end
+-- mark: one kind of our contracts
+function mysteryIndex(list, mark)
+    for i, c in ipairs(list or {}) do if c.TimeLimit == mark then return i end end
     return nil
 end
 
@@ -53,12 +54,15 @@ function onContractsGenerated(_, _, _, contractsParam)
     local arr = contractsParam:get()
     local list = readList(arr)
     if not list or #list == 0 then log("BOARD: contract list unreadable or empty") scheduleCheck(2000) return end
-    if mysteryIndex(list) then return end
-    local card = drawCard(list)
-    if not card then log("BOARD: no contract to start from (%d in the list)", #list) return end
-    local n = #list + 1
-    local ok = writeStruct(arr[n], card)   -- arr[n]: the list grows by one contract
-    log("BOARD: mystery contract added, no. %d of %d (%s): %s", n, count(arr), ok and "kept" or "NOT KEPT", describe(card))
+    for _, kind in ipairs(wantedKinds()) do
+        if not mysteryIndex(list, kind.mark) then
+            local card = drawCard(list, kind.mark)
+            if not card then log("BOARD: no contract to start from (%d in the list)", #list) return end
+            local n = count(arr) + 1
+            local ok = writeStruct(arr[n], card)   -- arr[n]: the list grows by one contract
+            log("BOARD: %s added, no. %d of %d (%s): %s", kind.name, n, count(arr), ok and "kept" or "NOT KEPT", describe(card))
+        end
+    end
     scheduleCheck(2000)
 end
 
@@ -77,20 +81,27 @@ function checkBoards()
     local terminals, pages, good = instances(TERMINAL_CLASS), instances(PAGE_CLASS), true
     for _, t in ipairs(terminals) do
         local arr = readProp(t, "generatedContracts")
-        local i = mysteryIndex(readList(arr))
-        log("CHECK: %s: %d contracts, mystery contract: %s", className(t), count(arr), i and ("no. " .. i) or "none")
-        if not i then good = false end
+        local list = readList(arr)
+        for _, kind in ipairs(wantedKinds()) do
+            local i = mysteryIndex(list, kind.mark)
+            log("CHECK: %s: %d contracts, %s: %s", className(t), count(arr), kind.name, i and ("no. " .. i) or "none")
+            if not i then good = false end
+        end
     end
     for _, p in ipairs(pages) do
         local arr, cards = readProp(p, "contracts"), readProp(p, "cards")
-        local i = mysteryIndex(readList(arr))
-        local card = i and i <= count(cards) and cards[i] or nil
-        local shown = valid(card) and isMystery(readStruct(readProp(card, "contractData")))
-        log("CHECK: board page: %d contracts, %d cards, mystery card: %s", count(arr), count(cards),
-            shown and ("no. " .. i) or "none")
-        if count(cards) > 0 and not shown then good = false end
-        -- drawn before our hook was in: dressed now
-        if shown then pcall(dressCard, card) end
+        local list = readList(arr)
+        for _, kind in ipairs(wantedKinds()) do
+            local i = mysteryIndex(list, kind.mark)
+            local card = i and i <= count(cards) and cards[i] or nil
+            local data = valid(card) and readStruct(readProp(card, "contractData")) or nil
+            local shown = data ~= nil and data.TimeLimit == kind.mark
+            log("CHECK: board page: %d contracts, %d cards, card of the %s: %s", count(arr), count(cards),
+                kind.name, shown and ("no. " .. i) or "none")
+            if count(cards) > 0 and not shown then good = false end
+            -- drawn before our hook was in: dressed now
+            if shown then pcall(dressCard, card) end
+        end
     end
     if #terminals == 0 then log("CHECK: no contract terminal") return end
     -- the save is loaded after the level: the list or the cards may not be there yet
@@ -116,11 +127,14 @@ function planB(terminals, pages)
         if c > 0 then n = math.min(n, c) end
     end
     local list = readList(first)
-    if n == 0 or not list then log("PLAN B: no contract yet, nothing done") return end
-    local card = drawCard(list)
-    if not card then log("PLAN B: no contract to start from") return end
-    log("PLAN B: contract no. %d becomes the mystery contract: %s", n, describe(card))
-    placeCard(n, card, terminals, pages, "PLAN B")
+    local kinds = wantedKinds()
+    if n <= #kinds or not list then log("PLAN B: no contract yet, nothing done") return end
+    for k, kind in ipairs(kinds) do
+        local i, card = n - #kinds + k, drawCard(list, kind.mark)
+        if not card then log("PLAN B: no contract to start from") return end
+        log("PLAN B: contract no. %d becomes the %s: %s", i, kind.name, describe(card))
+        placeCard(i, card, terminals, pages, "PLAN B")
+    end
 end
 
 -- the contract no. n of the boards becomes card, its card is drawn again
@@ -128,8 +142,9 @@ function placeCard(n, card, terminals, pages, why)
     for _, t in ipairs(terminals) do
         local arr = readProp(t, "generatedContracts")
         for i = 1, count(arr) do
-            -- one mystery contract only: ours left without a card becomes the same as this one
-            if i == n or isMystery(readStruct(arr[i])) then writeStruct(arr[i], card) end
+            -- one contract of each kind only: one left without a card becomes the same as this one
+            local c = i ~= n and readStruct(arr[i]) or nil
+            if i == n or (c and c.TimeLimit == card.TimeLimit) then writeStruct(arr[i], card) end
         end
     end
     for _, p in ipairs(pages) do
@@ -154,14 +169,18 @@ function placeCard(n, card, terminals, pages, why)
 end
 
 -- A capture needs the shuttle's containment cell: without it the game locks the card, and the
--- mystery contract could not be chosen. Known only once the save is loaded: checked here.
+-- contract could not be chosen. Known only once the save is loaded: checked here.
 function checkCapture(terminals, pages)
-    if readProp(pages[1], "CaptureUnlocked") ~= false then return end
+    if cfg.testNoCapture then log("CAPTURE: TEST, as if the containment cell was not unlocked")
+    elseif readProp(pages[1], "CaptureUnlocked") ~= false then return end
     local list = readList(readProp(terminals[1], "generatedContracts"))
-    local i = mysteryIndex(list)
-    if not i or list[i].ContractType ~= TYPE_CAPTURE then return end
-    local card = drawCard(list, true)
-    if not card then log("CAPTURE: not unlocked, no other contract to start from") return end
-    log("CAPTURE: not unlocked, drawn again: %s", describe(card))
-    placeCard(i, card, terminals, pages, "CAPTURE")
+    for _, kind in ipairs(wantedKinds()) do
+        local i = mysteryIndex(list, kind.mark)
+        if i and list[i].ContractType == TYPE_CAPTURE then
+            local card = drawCard(list, kind.mark, true)
+            if not card then log("CAPTURE: not unlocked, no other contract to start from") return end
+            log("CAPTURE: not unlocked, %s drawn again: %s", kind.name, describe(card))
+            placeCard(i, card, terminals, pages, "CAPTURE")
+        end
+    end
 end

@@ -11,7 +11,8 @@ GS_PATH = "/Game/Blueprints/Core/BP_MyGameState.BP_MyGameState_C"
 
 LIB_PATH = "/Game/Blueprints/Mission/BP_Mission_FunctionLibrairy.BP_Mission_FunctionLibrairy_C"
 
-LAUNCH = { want = nil, arrived = true, hooks = {}, done = false }
+-- total: the drawn contract was the full random one
+LAUNCH = { want = nil, total = false, arrived = true, hooks = {}, done = false }
 
 function gameInstance()
     local gi = safe(function() return FindFirstOf("BP_MyGameInstance_C") end)
@@ -43,9 +44,9 @@ end
 
 function newDraw(gi, gs, base, why)
     local want, count, n = drawContract(base)
-    LAUNCH.want = want
+    LAUNCH.want, LAUNCH.total = want, isTotal(base)
     log("---------------- LAUNCH ----------------")
-    log("CHOSEN: %s", describe(base))
+    log("CHOSEN: %s: %s", LAUNCH.total and "full random contract" or "mystery contract", describe(base))
     log("DRAWN:  %s", describe(want))
     if n < count then log("DRAW: %d modifiers wanted, only %d available", count, n) end
     applyDraw(gi, gs, why)
@@ -168,7 +169,9 @@ if not cfg.enabled then
     log("Disabled (enabled = false in config.lua)")
 else
     local lo, hi = modifierRange()
-    log("Draw: %d to %d modifiers%s", lo, hi, (cfg.totalMystery and " - total mystery" or "") .. (cfg.testOtherMap and " - TEST: always another map" or ""))
+    log("Draw: %d to %d modifiers%s", lo, hi, (cfg.testOtherMap and " - TEST: always another map" or "")
+        .. (cfg.testNoCapture and " - TEST: as if capture was locked" or ""))
+    if #wantedKinds() == 0 then log("Both contracts are off in config.lua: nothing is added to the boards") end
     -- the lobby has just been loaded and its terminals have not started yet: last moment to hook
     -- the function that makes their list
     local ok1, err1 = pcall(RegisterInitGameStatePostHook, function()

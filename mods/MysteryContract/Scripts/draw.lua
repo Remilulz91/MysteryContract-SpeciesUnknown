@@ -48,8 +48,9 @@ end
 -- The card: a copy of one of the game's own contracts (so its objective, danger level and respawns
 -- go together and are allowed for this crew), without its modifiers. Every objective of the list
 -- has the same chance. The game's easiest contracts (danger 0) are left out.
--- noCapture: capture contracts are left out (the shuttle has no containment cell yet).
-function drawCard(list, noCapture)
+-- mark: the kind of card (KINDS). noCapture: capture contracts are left out (the shuttle has no
+-- containment cell yet).
+function drawCard(list, mark, noCapture)
     local byType, types = {}, {}
     for _, c in ipairs(list) do
         if c.Valid and not isMystery(c) and c.Difficulty >= 1
@@ -63,11 +64,13 @@ function drawCard(list, noCapture)
     end
     if #types == 0 then return nil end
     local choice = byType[types[math.random(#types)]]
+    -- test: always a capture first, so that the second draw is seen every time
+    if cfg.testNoCapture and not noCapture then choice = byType[TYPE_CAPTURE] or choice end
     local base, out = choice[math.random(#choice)], {}
     for k, v in pairs(base) do out[k] = v end
     out.MaxBounty = base.MaxBounty - modifiersBounty(base)
     for _, m in ipairs(MODIFIERS) do out[m.key] = not m.on end
-    out.TimeLimit = MARK
+    out.TimeLimit = mark
     return out
 end
 

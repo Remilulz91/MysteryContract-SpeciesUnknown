@@ -12,19 +12,20 @@ modifiers themselves are drawn at random when the shuttle leaves. Fifth mod of t
 
 ## Status
 
-**In development — no release yet.** Current step: v0.4.4, boarding screens of the shuttle, not
-tested in the game yet. Everything up to v0.4.2 works in the game, solo. Diagnostic: `mods/MysteryContractDiag` (read-only, v0.1).
+**In development — no release yet.** Current step: v0.5.0, two contracts on the boards, not
+tested in the game yet. Everything up to v0.4.4 works in the game, solo. Diagnostic: `mods/MysteryContractDiag` (read-only, v0.1).
 
 ## Design goals
 
-- **One mystery contract** on the contract boards (hangar and shuttle).
+- **Two contracts added** to the contract boards (hangar and shuttle), a mystery one and a full
+  random one: the crew chooses on the board.
 - **Two draws when the shuttle leaves**, just before the mission loads: the map, then how many
   modifiers (between a minimum and a maximum, 1 to 6 by default), then which ones.
 - **Only what the game already has**: its maps and its released modifiers. Unreleased modifiers left
   in the game files are never drawn.
 - **No impossible pair**: modifiers the game never puts together are not drawn together.
-- **Objective and danger level shown** on the card, to choose the equipment; map and modifiers stay
-  "???" until the arrival. Option: total mystery, everything is "???".
+- **Mystery contract**: objective and danger level shown on the card, to choose the equipment; map
+  and modifiers stay "???" until the arrival. **Full random contract**: everything is "???".
 - **Host only**, if the tests confirm it. The game's save is never touched.
 
 ## Roadmap
@@ -32,33 +33,34 @@ tested in the game yet. Everything up to v0.4.2 works in the game, solo. Diagnos
 1. Read-only diagnostic (done)
 2. Random draw applied to an existing contract (done)
 3. Mystery card on both boards (done)
-4. Hidden map and modifiers, revealed on arrival (done); total mystery option (current step)
-5. Multiplayer tests, then GitHub release and Nexus Mods
+4. Hidden map and modifiers, revealed on arrival (done)
+5. Mystery contract and full random contract side by side (current step)
+6. Multiplayer tests, then GitHub release and Nexus Mods
 
-## How it works (0.4)
+## How it works (0.5)
 
-- **The card**: when the host's game makes its list of 20 contracts, the mod adds one more. It is a
-  copy of one of the 20 (objective, danger level and respawns go together), without its modifiers.
-  Plan B if the game draws no card for it: the last contract of the list becomes the mystery one.
+- **The cards**: when the host's game makes its list of 20 contracts, the mod adds two more. Each is
+  a copy of one of the 20 (objective, danger level and respawns go together), without its modifiers;
+  the two are drawn separately. Plan B if the game draws no card for them: the last contracts of
+  the list become ours.
 - **The draw**: the chosen contract is kept by the game's own game instance, which survives the
   level change; the mission copies it on arrival. When the shuttle leaves the lobby, about 30 s
   before the level change, the mod writes the map, the modifiers and the bounty in it.
 - **The secret**: the boards show the mystery contract as "Mystery contract", location "???" without
   its picture, "Modifiers: ???" and a bounty like "3750+" (the modifiers can only raise it). On
   arrival, the shuttle's screen shows the drawn contract as usual.
-- **Total mystery** (`totalMystery = true`): objective, danger level, respawn tickets and bounty are
-  "???" too, on the boards and in the brief (Tab) of the lobby.
+- **Full random contract**: objective, danger level, respawn tickets and bounty are "???" too, on the boards and in the brief (Tab) of the lobby.
 - **Boarding screens**: from the choice of the mystery contract to the arrival, the mod looks once per
   second at the screens in front of the shuttle's seats and hides their destination and location.
-- **Capture contracts** need the shuttle's containment cell: without it, the mystery contract is
-  never a capture.
+- **Capture contracts** need the shuttle's containment cell: while the host has not unlocked it,
+  a contract drawn as a capture is drawn again as something else.
 - The other contracts are left alone. Host only.
 - Never drawn together: no category 1 weapon + no category 2 weapon, low power + unstable power.
 - Destruction contracts stay on the HSS Hawking: none has been seen on HGC Stormrock.
 - On arrival the mod reads the mission's contract and logs `RESULT` in `MysteryContract.log`.
 
-Settings (`config.lua`): `totalMystery`, `minModifiers`, `maxModifiers`, `modifiers` (leave some out of the draw),
-`language` ("auto", "en" or "fr"), `testOtherMap` (tests only: always another map than the one of
+Settings (`config.lua`): `mysteryContract` and `fullRandomContract` (each card on or off), `minModifiers`, `maxModifiers`, `modifiers` (leave some out of the draw),
+`language` ("auto", "en" or "fr"), `testNoCapture` (tests only: as if the cell was locked), `testOtherMap` (tests only: always another map than the one of
 the copied contract), `enabled`.
 
 | Modifier | Bounty | Modifier | Bounty |
@@ -135,6 +137,8 @@ tools/                      install.bat (copy), install-dev.bat (link), uninstal
 
 _No release yet._ Development versions:
 
+- **0.5.0** — two contracts on the boards, the mystery one and a full random one, instead of the
+  `totalMystery` option. `testNoCapture`, to test the draw without the containment cell.
 - **0.4.4** — boarding screens: the location is hidden, no longer the word "Location" itself.
 - **0.4.3** — the "Boarding" screens in front of the shuttle's seats showed the destination and the
   location of the copied contract: "???" now, until the arrival.
