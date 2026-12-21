@@ -1,4 +1,5 @@
--- MysteryContract / draw.lua - The two draws: the map, then how many modifiers and which ones.
+-- MysteryContract / draw.lua - The draws: the card (objective, danger level) with the contract list,
+-- then, at departure, the map, how many modifiers and which ones.
 -- Plain Lua, no access to the game.
 
 -- Never together (the game's own rules)
@@ -44,12 +45,37 @@ function modifierRange()
     return lo, hi
 end
 
+-- The card: a copy of one of the game's own contracts (so its objective, danger level and respawns
+-- go together and are allowed for this crew), without its modifiers. Every objective of the list
+-- has the same chance. The game's easiest contracts (danger 0) are left out.
+function drawCard(list)
+    local byType, types = {}, {}
+    for _, c in ipairs(list) do
+        if c.Valid and not isMystery(c) and c.Difficulty >= 1 then
+            if not byType[c.ContractType] then
+                byType[c.ContractType] = {}
+                types[#types + 1] = c.ContractType
+            end
+            table.insert(byType[c.ContractType], c)
+        end
+    end
+    if #types == 0 then return nil end
+    local choice = byType[types[math.random(#types)]]
+    local base, out = choice[math.random(#choice)], {}
+    for k, v in pairs(base) do out[k] = v end
+    out.MaxBounty = base.MaxBounty - modifiersBounty(base)
+    for _, m in ipairs(MODIFIERS) do out[m.key] = not m.on end
+    out.TimeLimit = MARK
+    return out
+end
+
 -- base: the contract the crew chose. Returns a new contract, base is not modified.
 function drawContract(base)
     local out = {}
     for k, v in pairs(base) do out[k] = v end
     for _, m in ipairs(MODIFIERS) do out[m.key] = not m.on end
     out.Map = drawMap(base)
+    out.TimeLimit = 0
 
     local pool = {}
     for _, m in ipairs(MODIFIERS) do
@@ -66,5 +92,6 @@ function drawContract(base)
             n = n + 1
         end
     end
+    out.MaxBounty = base.MaxBounty - modifiersBounty(base) + modifiersBounty(out)
     return out, count, n
 end

@@ -4,12 +4,14 @@
 --   contract chosen -> BPI_GameState_PreTravelToLobby (in the lobby) -> ~30 s ->
 --   OWNER_TravelToMission -> level change -> OnRep_Contract (the mission's game state)
 -- The draw is made at the first one. The second one is a safety net: contract changed in between,
--- or first event missed.
+-- or first event missed. Only the mystery contract is drawn, the others are left alone.
 
 GI_PATH = "/Game/Blueprints/Core/BP_MyGameInstance.BP_MyGameInstance_C"
 GS_PATH = "/Game/Blueprints/Core/BP_MyGameState.BP_MyGameState_C"
 
-LAUNCH = { base = nil, want = nil, arrived = true, hooks = {}, done = false }
+LIB_PATH = "/Game/Blueprints/Mission/BP_Mission_FunctionLibrairy.BP_Mission_FunctionLibrairy_C"
+
+LAUNCH = { want = nil, arrived = true, hooks = {}, done = false }
 
 function gameInstance()
     local gi = safe(function() return FindFirstOf("BP_MyGameInstance_C") end)
@@ -41,7 +43,7 @@ end
 
 function newDraw(gi, gs, base, why)
     local want, count, n = drawContract(base)
-    LAUNCH.base, LAUNCH.want = base, want
+    LAUNCH.want = want
     log("---------------- LAUNCH ----------------")
     log("CHOSEN: %s", describe(base))
     log("DRAWN:  %s", describe(want))
@@ -58,8 +60,10 @@ function onLeaving(gs)
     readFieldNames(gi)
     local cur = readContract(gi)
     if not cur or cur.Valid ~= true then log("LAUNCH: no contract chosen, nothing drawn") return end
-    if not LAUNCH.arrived and sameDraw(cur, LAUNCH.want) then return end   -- already drawn
-    newDraw(gi, gs, cur, "departure")
+    if isMystery(cur) then newDraw(gi, gs, cur, "departure")
+    elseif LAUNCH.arrived or not same(cur, LAUNCH.want) then
+        log("LAUNCH: ordinary contract, left alone (%s)", describe(cur))
+    end
 end
 
 -- last moment before the level change
@@ -68,18 +72,16 @@ function onTravel(gi)
     if not gs or not isHost(gs) then return end
     readFieldNames(gi)
     local cur = readContract(gi)
-    if not cur or cur.Valid ~= true then log("TRAVEL: no contract, nothing drawn") return end
-    if LAUNCH.arrived then
-        log("TRAVEL: no draw at departure, drawing now")
+    if not cur then return end
+    if isMystery(cur) then
+        log("TRAVEL: mystery contract not drawn yet, drawing now")
         newDraw(gi, gs, cur, "travel")
-    elseif sameDraw(cur, LAUNCH.want) then
-        log("TRAVEL: the draw is still in place")
-    elseif cur.ContractType ~= LAUNCH.base.ContractType or cur.Difficulty ~= LAUNCH.base.Difficulty then
-        log("TRAVEL: another contract was chosen since the draw")
-        newDraw(gi, gs, cur, "travel")
-    else
-        log("TRAVEL: the game changed the contract (%s)", describe(cur))
-        applyDraw(gi, gs, "travel")
+    elseif not LAUNCH.arrived then
+        if same(cur, LAUNCH.want) then log("TRAVEL: the draw is still in place")
+        else
+            log("TRAVEL: another contract was chosen since the draw (%s)", describe(cur))
+            LAUNCH.arrived = true
+        end
     end
 end
 
@@ -93,9 +95,10 @@ function onContractReceived(gs)
     LAUNCH.arrived = true
     local map = MAPS[LAUNCH.want.Map]
     log("ARRIVED: level %s - %s", level, describe(got))
-    log("RESULT: level %s, map field %s, modifiers %s",
+    log("RESULT: level %s, map field %s, bounty %s, modifiers %s",
         level == map.level and "OK" or ("WRONG (expected " .. map.level .. ")"),
         got.Map == LAUNCH.want.Map and "OK" or "WRONG",
+        got.MaxBounty == LAUNCH.want.MaxBounty and "OK" or "WRONG",
         (function()
             local bad = {}
             for _, m in ipairs(MODIFIERS) do
@@ -108,36 +111,46 @@ end
 ---------------------------------------------------------------------------
 -- Hooks
 ---------------------------------------------------------------------------
+function onObject(fn)
+    return function(ctx)
+        local o = ctx:get()
+        if valid(o) then fn(o) end
+    end
+end
+
 HOOKS = {
-    { path = GS_PATH, fn = "BPI_GameState_PreTravelToLobby", run = onLeaving },
-    { path = GS_PATH, fn = "OnRep_Contract", run = onContractReceived },
-    { path = GI_PATH, fn = "OWNER_TravelToMission", run = onTravel },
+    { path = GS_PATH, fn = "BPI_GameState_PreTravelToLobby", run = onObject(onLeaving) },
+    { path = GS_PATH, fn = "OnRep_Contract", run = onObject(onContractReceived) },
+    { path = GI_PATH, fn = "OWNER_TravelToMission", run = onObject(onTravel) },
+    { path = LIB_PATH, fn = "GenerateContracts", run = onContractsGenerated },
 }
 
+-- A class can be unloaded and loaded again (main menu -> lobby): the function has then another
+-- address and is hooked again.
 function tryHooks()
     local missing = 0
     for _, h in ipairs(HOOKS) do
         local full = h.path .. ":" .. h.fn
-        if not LAUNCH.hooks[full] then
-            if valid(safe(function() return StaticFindObject(full) end)) then
-                local ok, err = pcall(RegisterHook, full, function(ctx)
-                    local ok2, err2 = pcall(function()
-                        local o = ctx:get()
-                        if valid(o) then h.run(o) end
-                    end)
+        local f = safe(function() return StaticFindObject(full) end)
+        if not valid(f) then missing = missing + 1
+        else
+            local a = safe(function() return f:GetAddress() end) or 0
+            if LAUNCH.hooks[full] ~= a then
+                local ok, err = pcall(RegisterHook, full, function(...)
+                    local ok2, err2 = pcall(h.run, ...)
                     if not ok2 then logErr(h.fn, err2) end
                 end)
-                LAUNCH.hooks[full] = ok
-                if not ok then logOnce(full, "HOOKS: %s failed: %s", h.fn, tostring(err)) missing = missing + 1 end
-            else
-                missing = missing + 1
+                if ok then
+                    LAUNCH.hooks[full] = a
+                    log("HOOKS: %s in", h.fn)
+                else
+                    logOnce(full, "HOOKS: %s failed: %s", h.fn, tostring(err))
+                    missing = missing + 1
+                end
             end
         end
     end
-    if missing == 0 and not LAUNCH.done then
-        LAUNCH.done = true
-        log("HOOKS: in (departure, travel, arrival)")
-    end
+    if missing == 0 then LAUNCH.done = true end
 end
 
 log("MysteryContract v%s loaded. Log: %s", VERSION, LOG_PATH)
@@ -145,8 +158,19 @@ if cfgError then log("config.lua ignored, default values used: %s", cfgError) en
 if not cfg.enabled then
     log("Disabled (enabled = false in config.lua)")
 else
-    log("Draw: %d to %d modifiers%s", (modifierRange()), select(2, modifierRange()),
-        cfg.testOtherMap and " - TEST: always another map" or "")
+    local lo, hi = modifierRange()
+    log("Draw: %d to %d modifiers%s", lo, hi, cfg.testOtherMap and " - TEST: always another map" or "")
+    -- the lobby has just been loaded and its terminals have not started yet: last moment to hook
+    -- the function that makes their list
+    local ok1, err1 = pcall(RegisterInitGameStatePostHook, function()
+        local ok, err = pcall(tryHooks)
+        if not ok then logErr("hooks (level start)", err) end
+    end)
+    if not ok1 then log("HOOKS: level start not watched: %s", tostring(err1)) end
+    local ok2, err2 = pcall(RegisterLoadMapPostHook, function()
+        scheduleCheck(4000)
+    end)
+    if not ok2 then log("HOOKS: level change not watched: %s", tostring(err2)) end
     LoopAsync(cfg.hookRetrySeconds * 1000, function()
         if LAUNCH.done then return true end   -- hooks in: the loop stops for good
         ExecuteInGameThread(function()

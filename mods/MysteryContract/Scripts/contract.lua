@@ -8,6 +8,9 @@
 FIELDS = {
     Valid = "Valid_13_7EC50B9D43830CC60C6CFB89C4A56633",
     ContractType = "ContractType_2_AD7B8E08435CF5A38556E7BA67C34760",
+    RespawnTicket = "RespawnTicket_8_A88C5BA64BADD031647C7BBAB7B1DCD3",
+    MaxBounty = "MaxBounty_40_41D52ADA489C1A0CC271FC8E07865CA3",
+    TimeLimit = "TimeLimit_23_33123F0347EBBAC12A84EF8683EDF14B",
     Difficulty = "Difficulty_5_84E907A245C9C4C6CA73B4B492F85329",
     Map = "Map_33_3AB0E6BD42FE920DECF2A89E52105CBF",
     PowerAtStart = "PowerAtStart_11_C457EA0B40DD327B66E17FBA29A033CD",
@@ -25,19 +28,20 @@ FIELDS = {
 
 -- The released modifiers. "on": the field's value when the modifier is active (the game stores
 -- "explosive items: yes", so the modifier "no explosive item" is a false).
--- PirateInfasion, TestModif, TimeLimit and Bonus exist in the game but are not released: never used.
+-- "bounty": what the game adds for it (0.28.2: the 20 contracts of a board and a payout match).
+-- PirateInfasion, TestModif and Bonus exist in the game but are not released: never used.
 MODIFIERS = {
-    { key = "PowerAtStart", on = true, name = "Power activated" },
-    { key = "EmergencyPower", on = true, name = "Low power" },
-    { key = "PowerInstable", on = true, name = "Unstable power" },
-    { key = "WeaponsCat1", on = false, name = "No category 1 weapon" },
-    { key = "WeaponsCat2", on = false, name = "No category 2 weapon" },
-    { key = "WeaponBeep", on = false, name = "No weapon beep" },
-    { key = "ExplosiveItems", on = false, name = "No explosive item" },
-    { key = "PaidAmmoAndHealingPoint", on = true, name = "Paid ammo and healing" },
-    { key = "NoMap", on = true, name = "No map" },
-    { key = "CapsuleSingleUse", on = true, name = "Single-use capsules" },
-    { key = "Turret", on = true, name = "Sentry turrets" },
+    { key = "PowerAtStart", on = true, bounty = 200, name = "Power activated" },
+    { key = "EmergencyPower", on = true, bounty = 300, name = "Low power" },
+    { key = "PowerInstable", on = true, bounty = 800, name = "Unstable power" },
+    { key = "WeaponsCat1", on = false, bounty = 500, name = "No category 1 weapon" },
+    { key = "WeaponsCat2", on = false, bounty = 500, name = "No category 2 weapon" },
+    { key = "WeaponBeep", on = false, bounty = 300, name = "No weapon beep" },
+    { key = "ExplosiveItems", on = false, bounty = 300, name = "No explosive item" },
+    { key = "PaidAmmoAndHealingPoint", on = true, bounty = 400, name = "Paid ammo and healing" },
+    { key = "NoMap", on = true, bounty = 500, name = "No map" },
+    { key = "CapsuleSingleUse", on = true, bounty = 400, name = "Single-use capsules" },
+    { key = "Turret", on = true, bounty = 500, name = "Sentry turrets" },
 }
 
 -- map value -> name, and the level the game loads for it
@@ -79,9 +83,19 @@ function readFieldNames(owner)
     end
 end
 
--- object's Contract -> plain table { Map = 0, NoMap = false, ... }, nil if a field is unreadable
-function readContract(owner)
-    local c = valid(owner) and readProp(owner, "Contract") or nil
+-- The mystery contract is recognised by TimeLimit: the game sets this field to 0 on every
+-- contract and does not use it. Back to 0 when the contract is drawn: a mission never sees it.
+MARK = 9191
+function isMystery(c) return c ~= nil and c.TimeLimit == MARK end
+
+function modifiersBounty(c)
+    local sum = 0
+    for _, m in ipairs(MODIFIERS) do if c[m.key] == m.on then sum = sum + m.bounty end end
+    return sum
+end
+
+-- ContractStruct value -> plain table { Map = 0, NoMap = false, ... }, nil if a field is unreadable
+function readStruct(c)
     if c == nil then return nil end
     local out = {}
     for k, field in pairs(FIELDS) do
@@ -95,28 +109,29 @@ function readContract(owner)
     return out
 end
 
--- writes the map and every modifier, then reads back; returns true when everything was kept
-function writeContract(owner, want)
-    local c = valid(owner) and readProp(owner, "Contract") or nil
+-- writes every field, reads back; returns true when everything was kept
+function writeStruct(c, want)
     if c == nil then return false end
     local ok, err = pcall(function()
-        c[FIELDS.Map] = want.Map
-        for _, m in ipairs(MODIFIERS) do c[FIELDS[m.key]] = want[m.key] end
+        for k, field in pairs(FIELDS) do c[field] = want[k] end
     end)
-    if not ok then logErr("writeContract", err) return false end
-    return sameDraw(readContract(owner), want)
+    if not ok then logErr("writeStruct", err) return false end
+    return same(readStruct(c), want)
 end
 
-function sameDraw(a, b)
-    if not a or not b or a.Map ~= b.Map then return false end
-    for _, m in ipairs(MODIFIERS) do if a[m.key] ~= b[m.key] then return false end end
+function readContract(owner) return valid(owner) and readStruct(readProp(owner, "Contract")) or nil end
+function writeContract(owner, want) return valid(owner) and writeStruct(readProp(owner, "Contract"), want) end
+
+function same(a, b)
+    if not a or not b then return false end
+    for k in pairs(FIELDS) do if a[k] ~= b[k] then return false end end
     return true
 end
 
 function describe(c)
     local mods = {}
     for _, m in ipairs(MODIFIERS) do if c[m.key] == m.on then mods[#mods + 1] = m.name end end
-    return string.format("%s, %s, danger %s, %d modifier(s): %s", mapName(c.Map),
-        TYPES[c.ContractType] or ("type " .. tostring(c.ContractType)), tostring(c.Difficulty), #mods,
-        #mods > 0 and table.concat(mods, " + ") or "none")
+    return string.format("%s, %s, danger %s, %s respawns, bounty %s, %d modifier(s): %s", mapName(c.Map),
+        TYPES[c.ContractType] or ("type " .. tostring(c.ContractType)), tostring(c.Difficulty),
+        tostring(c.RespawnTicket), tostring(c.MaxBounty), #mods, #mods > 0 and table.concat(mods, " + ") or "none")
 end
