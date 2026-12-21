@@ -1,0 +1,5 @@
+# Mod and diagnostic logs
+*.log
+
+# Release archives (uploaded to GitHub Releases, not versioned)
+release/
