@@ -400,6 +400,129 @@ function dressBrief(list, contract)
 end
 
 ---------------------------------------------------------------------------
+-- The "Boarding" screens in front of the shuttle's seats: destination and location
+---------------------------------------------------------------------------
+-- Their own functions are not known by name: they are looked at every second instead, from the
+-- choice of the mystery contract to the arrival. No timer for an ordinary contract.
+SCREENS = { classes = { "UMG_OnBoardPlayers_Shuttle_C" }, found = {}, misses = 0, searches = 0, scanned = false }
+
+-- widgets whose map names are normal (the other contracts) or already handled above
+SCAN_IGNORED = { WBP_ContractCard_C = true, WBP_Contract_DetailPage_C = true, WBP_Contract_RecapPage_C = true,
+    WBP_Contract_MapDetailsPage_C = true, UMG_ObjectiveList_C = true }
+
+function isMapName(t)
+    for _, m in pairs(MAPS) do
+        if t and t:lower():find(m.name:lower(), 1, true) then return true end
+    end
+    return false
+end
+
+function screens()
+    local out, keep = {}, {}
+    for _, e in ipairs(SCREENS.found) do
+        local w = live(e)
+        if w then out[#out + 1] = w keep[#keep + 1] = e end
+    end
+    if #out == 0 and SCREENS.searches < 30 then
+        SCREENS.searches = SCREENS.searches + 1
+        for _, class in ipairs(SCREENS.classes) do
+            for _, w in ipairs(safe(function() return FindAllOf(class) end) or {}) do
+                local e = valid(w) and not shortName(w):find("Default__", 1, true) and entry(w) or nil
+                if e and #textBlocks(w) > 0 then out[#out + 1] = w keep[#keep + 1] = e end
+            end
+        end
+    end
+    SCREENS.found = keep
+    return out
+end
+
+-- "DESTINATION: / HSS Hawking / LOCATION: / UX-S03": the destination is recognised by the map's
+-- name, the location is the next text that is not a heading.
+function dressScreen(w)
+    local blocks, seen = textBlocks(w), {}
+    local dest, place = nil, nil
+    for i, b in ipairs(blocks) do
+        local t = textOf(b)
+        seen[i] = t
+        if not dest and (isMapName(t) or t == TEXTS.unknown[1]) then dest = i
+        elseif dest and not place and t:find("%S") and not t:find(":%s*$") then place = i end
+    end
+    if not dest then return false, false, seen end
+    return setText(blocks[dest], L(TEXTS.unknown)),
+        place ~= nil and setText(blocks[place], L(TEXTS.unknown)), seen
+end
+
+function dressScreens()
+    local list = screens()
+    if #list == 0 then return end
+    local d, p, texts = true, true, ""
+    for _, w in ipairs(list) do
+        local d1, p1, seen = dressScreen(w)
+        d, p = d and d1, p and p1
+        if not (d1 and p1) then texts = table.concat(seen, " / ") end
+    end
+    -- (not filled by the game yet: looked at again at the next pass)
+    if d and p then
+        report("boarding screens", { destination = true, location = true })
+    else SCREENS.bad = texts end
+end
+
+-- Test versions: once per session, does another widget of the lobby still show a map's name?
+-- One of the shuttle is hidden too, the others are only written in the log.
+function scanLeaks()
+    if SCREENS.scanned then return end
+    SCREENS.scanned = true
+    local n, names = 0, {}
+    for _, b in ipairs(safe(function() return FindAllOf("TextBlock") end) or {}) do
+        if valid(b) and isMapName(textOf(b)) then
+            local owner = safe(function() return b:GetOuter():GetOuter() end)
+            local class = valid(owner) and className(owner) or "?"
+            if not SCAN_IGNORED[class] and not names[class] then
+                names[class], n = true, n + 1
+                log("SCAN: %s shows \"%s\" (%s)", class, textOf(b), fullName(b) or "?")
+                if class:find("Shuttle", 1, true) or class:find("OnBoard", 1, true) then
+                    local known = false
+                    for _, c in ipairs(SCREENS.classes) do known = known or c == class end
+                    if not known then
+                        SCREENS.classes[#SCREENS.classes + 1] = class
+                        SCREENS.found, SCREENS.searches = {}, 0
+                    end
+                end
+            end
+        end
+    end
+    log("SCAN: %s", n == 0 and "no other screen shows a map" or (n .. " other screen(s) show a map"))
+    if #SCREENS.found == 0 then log("MASK: boarding screens: not found")
+    elseif SCREENS.bad and not logged["maskboarding screens"] then
+        log("MASK: boarding screens: NOT CHANGED, texts found: %s", SCREENS.bad)
+    end
+end
+
+function watchScreens()
+    local gs = gameState()
+    if gs then
+        SCREENS.misses = 0
+        local c = readProp(gs, "Contract")
+        if c == nil or not briefIsSecret(c) then return end
+        dressScreens()
+    else
+        SCREENS.misses = SCREENS.misses + 1   -- level change
+        if SCREENS.misses > 60 then return end
+    end
+    if hasTimers then later("screens", 1000, watchScreens) end
+end
+
+function startScreens()
+    SCREENS.searches, SCREENS.misses = 0, 0
+    later("screens", 250, watchScreens)
+    if hasTimers then later("scan", 3000, function()
+        local gs = gameState()
+        local c = gs and readProp(gs, "Contract") or nil
+        if c ~= nil and briefIsSecret(c) then scanLeaks() end
+    end) end
+end
+
+---------------------------------------------------------------------------
 -- Events (after the game has filled the screen)
 ---------------------------------------------------------------------------
 -- once more a moment later, in case the game writes something after its setup
@@ -453,6 +576,7 @@ function onBriefSetup(ctx, contractParam)
     local list = ctx:get()
     if not valid(list) then return end
     if dressBrief(list, contractParam:get()) then
+        startScreens()
         again(list, function(l)
             local gs = gameState()
             local c = gs and readProp(gs, "Contract") or nil

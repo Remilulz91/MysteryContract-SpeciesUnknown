@@ -12,9 +12,8 @@ modifiers themselves are drawn at random when the shuttle leaves. Fifth mod of t
 
 ## Status
 
-**In development — no release yet.** Current step: v0.4.2, crash fix and brief of the lobby, not tested
-in the game yet. The extra contract, the draw and the hidden map and modifiers (v0.3) work in
-the game, solo. Diagnostic: `mods/MysteryContractDiag` (read-only, v0.1).
+**In development — no release yet.** Current step: v0.4.3, boarding screens of the shuttle, not
+tested in the game yet. Everything up to v0.4.2 works in the game, solo. Diagnostic: `mods/MysteryContractDiag` (read-only, v0.1).
 
 ## Design goals
 
@@ -49,6 +48,8 @@ the game, solo. Diagnostic: `mods/MysteryContractDiag` (read-only, v0.1).
   arrival, the shuttle's screen shows the drawn contract as usual.
 - **Total mystery** (`totalMystery = true`): objective, danger level, respawn tickets and bounty are
   "???" too, on the boards and in the brief (Tab) of the lobby.
+- **Boarding screens**: from the choice of the mystery contract to the arrival, the mod looks once per
+  second at the screens in front of the shuttle's seats and hides their destination and location.
 - **Capture contracts** need the shuttle's containment cell: without it, the mystery contract is
   never a capture.
 - The other contracts are left alone. Host only.
@@ -134,6 +135,8 @@ tools/                      install.bat (copy), install-dev.bat (link), uninstal
 
 _No release yet._ Development versions:
 
+- **0.4.3** — the "Boarding" screens in front of the shuttle's seats showed the destination and the
+  location of the copied contract: "???" now, until the arrival.
 - **0.4.2** — the brief of the lobby (top left of the screen, Tab) showed the place and the bounty of
   the copied contract: "???" now, until the arrival.
 - **0.4.1** — crash fix: the delayed work ran on another thread (`ExecuteWithDelay`), in the same Lua
