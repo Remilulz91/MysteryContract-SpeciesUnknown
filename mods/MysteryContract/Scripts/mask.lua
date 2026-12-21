@@ -345,14 +345,57 @@ function dressRecap(page, contract)
 end
 
 ---------------------------------------------------------------------------
--- The brief (Tab), in the lobby: total mystery only
+-- The brief of the lobby (top left of the screen, and Tab): objective | place | bounty
 ---------------------------------------------------------------------------
+-- the text blocks of a user widget (the widgets inside it are not entered)
+function textBlocks(w)
+    local out = {}
+    local function walk(x, depth)
+        if not valid(x) or depth > 12 then return end
+        if textOf(x) then out[#out + 1] = x return end
+        local n = safe(function() return x:GetChildrenCount() end)
+        for i = 0, (type(n) == "number" and n or 0) - 1 do
+            walk(safe(function() return x:GetChildAt(i) end), depth + 1)
+        end
+    end
+    local tree = readProp(w, "WidgetTree")
+    if valid(tree) then walk(readProp(tree, "RootWidget"), 0) end
+    return out
+end
+
+-- Secret until the arrival: before the draw the contract is marked; between the draw and the
+-- arrival it is not any more, but the crew is still in the lobby.
+function briefIsSecret(contract)
+    if marked(contract) then return true end
+    if LAUNCH.arrived then return false end
+    local gs = gameState()
+    local level = gs and levelOf(gs) or "?"
+    return level == "LobbyMap" or level == "TravelMap"
+end
+
+-- The place and the bounty blocks are recognised by what they show (a map's name, an amount): the
+-- game writes them again for every contract.
 function dressBrief(list, contract)
-    local mystery = marked(contract)   -- no longer marked once in the mission: everything is shown
-    local icon = hideIf(readProp(list, "ImgContractType"), mystery)
-    local lines = hideIf(readProp(list, "WrapBox_Modifier"), mystery)
+    local mystery = briefIsSecret(contract)
+    local total = mystery and cfg.totalMystery == true
+    local icon = hideIf(readProp(list, "ImgContractType"), total)
+    local lines = hideIf(readProp(list, "WrapBox_Modifier"), total)
     if not mystery then return false end
-    report("brief", { title = setText(readProp(list, "TxtContractType"), L(TEXTS.title)), icon = icon, lines = lines })
+    local place, bounty, seen = false, false, {}
+    for _, b in ipairs(textBlocks(list)) do
+        local t = textOf(b)
+        seen[#seen + 1] = t
+        if t == TEXTS.unknown[1] then place = true end
+        for _, m in pairs(MAPS) do
+            if t:lower():find(m.name:lower(), 1, true) then place = setText(b, L(TEXTS.unknown)) end
+        end
+        if t:find("$", 1, true) then bounty = dressBounty(b) end
+    end
+    if not place or not bounty then
+        logOnce("brief texts", "MASK: brief: texts found: %s", table.concat(seen, " / "))
+    end
+    report("brief", { place = place, bounty = bounty, icon = icon, lines = lines,
+        title = not total or setText(readProp(list, "TxtContractType"), L(TEXTS.title)) })
     return true
 end
 
@@ -413,7 +456,7 @@ function onBriefSetup(ctx, contractParam)
         again(list, function(l)
             local gs = gameState()
             local c = gs and readProp(gs, "Contract") or nil
-            if marked(c) then dressBrief(l, c) end
+            if c ~= nil then dressBrief(l, c) end
         end)
     end
 end

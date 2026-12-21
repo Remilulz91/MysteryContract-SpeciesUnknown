@@ -127,7 +127,7 @@ HOOKS = {
     { path = DETAIL_PATH, fn = "Setup Contract Detail Page", run = onDetailSetup },
     { path = RECAP_PATH, fn = "SetupContractRecapPage", run = onRecapSetup },
     { path = MAPPAGE_PATH, fn = "SetupMapDetailPage", run = onMapPageSetup },
-    { path = BRIEF_PATH, fn = "Create Modifier List", run = onBriefSetup, only = "totalMystery" },
+    { path = BRIEF_PATH, fn = "Create Modifier List", run = onBriefSetup },
 }
 
 -- A class can be unloaded and loaded again (main menu -> lobby): the function has then another
@@ -137,10 +137,8 @@ function tryHooks()
     LAUNCH.tries = (LAUNCH.tries or 0) + 1
     for _, h in ipairs(HOOKS) do
         local full = h.path .. ":" .. h.fn
-        local wanted = h.only == nil or cfg[h.only]
-        local f = wanted and safe(function() return StaticFindObject(full) end) or nil
-        if not wanted then   -- option off: nothing to hook
-        elseif not valid(f) then
+        local f = safe(function() return StaticFindObject(full) end)
+        if not valid(f) then
             missing = missing + 1
             -- ~3 min: renamed by a game update? (tried again at every level start anyway)
             if LAUNCH.tries == 60 then log("HOOKS: %s not found", full) end

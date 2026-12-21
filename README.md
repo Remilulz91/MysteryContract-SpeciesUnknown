@@ -12,7 +12,8 @@ modifiers themselves are drawn at random when the shuttle leaves. Fifth mod of t
 
 ## Status
 
-**In development — no release yet.** Current step: v0.4.1, crash fix, not tested in the game yet. The extra contract, the draw and the hidden map and modifiers (v0.3) work in
+**In development — no release yet.** Current step: v0.4.2, crash fix and brief of the lobby, not tested
+in the game yet. The extra contract, the draw and the hidden map and modifiers (v0.3) work in
 the game, solo. Diagnostic: `mods/MysteryContractDiag` (read-only, v0.1).
 
 ## Design goals
@@ -133,6 +134,8 @@ tools/                      install.bat (copy), install-dev.bat (link), uninstal
 
 _No release yet._ Development versions:
 
+- **0.4.2** — the brief of the lobby (top left of the screen, Tab) showed the place and the bounty of
+  the copied contract: "???" now, until the arrival.
 - **0.4.1** — crash fix: the delayed work ran on another thread (`ExecuteWithDelay`), in the same Lua
   memory as the hooks; the game closed when both ran at once (v0.4.0, in the lobby). Every timer now
   runs on the game's thread (`ExecuteInGameThreadWithDelay`), one at a time per screen.
