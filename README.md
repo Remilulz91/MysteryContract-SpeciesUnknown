@@ -12,8 +12,9 @@ modifiers themselves are drawn at random when the shuttle leaves. Fifth mod of t
 
 ## Status
 
-**In development — no release yet.** Current step: read-only diagnostic (`mods/MysteryContractDiag`,
-v0.1), not run in the game yet. The mod itself is not written.
+**In development — no release yet.** Current step: v0.1, the draw alone, not tested in the game yet.
+In this version **every contract becomes a mystery contract** and the game's screens still show the
+contract as it was chosen. Diagnostic: `mods/MysteryContractDiag` (read-only, v0.1).
 
 ## Design goals
 
@@ -29,11 +30,29 @@ v0.1), not run in the game yet. The mod itself is not written.
 
 ## Roadmap
 
-1. Read-only diagnostic (current step)
-2. Random draw applied to an existing contract
+1. Read-only diagnostic (done)
+2. Random draw applied to an existing contract (current step)
 3. Mystery card on both boards
 4. Hidden map and modifiers, revealed on arrival
 5. Multiplayer tests, then GitHub release and Nexus Mods
+
+## How it works (0.1)
+
+- The chosen contract is kept by the game's own game instance, which survives the level change; the
+  mission copies it on arrival. The mod rewrites its map and its modifiers when the shuttle leaves
+  the lobby, about 30 s before the level change (host only).
+- Objective, danger level and respawn tickets stay the ones of the chosen contract.
+- Never drawn together: no category 1 weapon + no category 2 weapon, low power + unstable power.
+- Destruction contracts stay on the HSS Hawking: none has been seen on HGC Stormrock.
+- On arrival the mod reads the mission's contract and logs `RESULT` in `MysteryContract.log`.
+
+Settings (`config.lua`): `minModifiers`, `maxModifiers`, `modifiers` (leave some out of the draw),
+`testOtherMap` (tests only: always another map than the chosen one), `enabled`.
+
+## Known limits
+
+- The bounty shown by the game's screens is the one of the chosen contract. The payout should follow
+  the drawn modifiers (to check in the game).
 
 ## Requirements
 
@@ -86,14 +105,17 @@ the log is written line by line, nothing is lost.
 
 ```
 mods/MysteryContractDiag/   read-only diagnostic (moved to archive/ once the mod works)
-mods/MysteryContract/       the mod (not written yet)
+mods/MysteryContract/       the mod
 tools/                      install.bat (copy), install-dev.bat (link), uninstall.bat, find-mods.bat
 .github/workflows/          release.yml: a pushed tag vX.Y.Z builds the release zip
 ```
 
 ## Changelog
 
-_No release yet._
+_No release yet._ Development versions:
+
+- **0.1.0** — first version: the map, the number of modifiers and the modifiers are drawn when the
+  shuttle leaves, written in the chosen contract and checked on arrival. Applies to every contract.
 
 ## Copyright and license
 

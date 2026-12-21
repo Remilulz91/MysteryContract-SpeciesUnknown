@@ -1,0 +1,122 @@
+-- MysteryContract / contract.lua - Reading and writing the game's contract (ContractStruct).
+--
+-- The chosen contract is BP_MyGameInstance_C.Contract: it survives the level change, and the
+-- mission's own game state copies it when the map has loaded (MysteryContractDiag, 0.28.2).
+
+-- Fields used, with their generated names in 0.28.2. The names are read again from the running
+-- game (same field, new suffix after a game update); these ones are the fallback.
+FIELDS = {
+    Valid = "Valid_13_7EC50B9D43830CC60C6CFB89C4A56633",
+    ContractType = "ContractType_2_AD7B8E08435CF5A38556E7BA67C34760",
+    Difficulty = "Difficulty_5_84E907A245C9C4C6CA73B4B492F85329",
+    Map = "Map_33_3AB0E6BD42FE920DECF2A89E52105CBF",
+    PowerAtStart = "PowerAtStart_11_C457EA0B40DD327B66E17FBA29A033CD",
+    ExplosiveItems = "ExplosiveItems_26_911C078943295906DC83AD9AE6E41C50",
+    WeaponsCat1 = "WeaponsCat1_18_791AA0694D75543C3E72E9BF6CBDDED7",
+    WeaponsCat2 = "WeaponsCat2_20_3287E6454140FA9F9FAEA2BBE0683E3A",
+    WeaponBeep = "WeaponBeep_30_A709702A49C40150494FC5A3BC396644",
+    PaidAmmoAndHealingPoint = "PaidAmmoAndHealingPoint_28_DD503146439664BB746EE4BCD5F9EB11",
+    PowerInstable = "PowerInstable_43_08F6519448E0B007804A8E98E1C81DBB",
+    Turret = "Turret_44_40482A9D49BF678F60534D8484469ECC",
+    NoMap = "NoMap_48_34E8E3514BB10C8E7A77B3A82C754EE2",
+    EmergencyPower = "EmergencyPower_54_C6327D024770227784C5DB8F4D96DDB6",
+    CapsuleSingleUse = "CapsuleSingleUse_53_1673FA8947F33D34A839A2BB8668EF14",
+}
+
+-- The released modifiers. "on": the field's value when the modifier is active (the game stores
+-- "explosive items: yes", so the modifier "no explosive item" is a false).
+-- PirateInfasion, TestModif, TimeLimit and Bonus exist in the game but are not released: never used.
+MODIFIERS = {
+    { key = "PowerAtStart", on = true, name = "Power activated" },
+    { key = "EmergencyPower", on = true, name = "Low power" },
+    { key = "PowerInstable", on = true, name = "Unstable power" },
+    { key = "WeaponsCat1", on = false, name = "No category 1 weapon" },
+    { key = "WeaponsCat2", on = false, name = "No category 2 weapon" },
+    { key = "WeaponBeep", on = false, name = "No weapon beep" },
+    { key = "ExplosiveItems", on = false, name = "No explosive item" },
+    { key = "PaidAmmoAndHealingPoint", on = true, name = "Paid ammo and healing" },
+    { key = "NoMap", on = true, name = "No map" },
+    { key = "CapsuleSingleUse", on = true, name = "Single-use capsules" },
+    { key = "Turret", on = true, name = "Sentry turrets" },
+}
+
+-- map value -> name, and the level the game loads for it
+MAPS = {
+    [0] = { name = "HSS Hawking", level = "SpaceShip" },
+    [1] = { name = "HGC Stormrock", level = "PolarMap" },
+}
+TYPES = { [0] = "Elimination", [1] = "Destruction", [2] = "Capture", [3] = "Extraction" }
+TYPE_DESTRUCTION = 1
+
+function mapName(m) return MAPS[m] and MAPS[m].name or ("map " .. tostring(m)) end
+
+fieldsRead = false
+function readFieldNames(owner)
+    if fieldsRead then return end
+    local found = {}
+    safe(function()
+        owner:GetClass():ForEachProperty(function(p)
+            if shortName(p) ~= "Contract" then return end
+            p:GetStruct():ForEachProperty(function(m)
+                local full = shortName(m)
+                local nice = full:match("^(.-)_%d+_%x+$")
+                if nice then found[nice] = full end
+            end)
+            return true
+        end)
+    end)
+    if next(found) == nil then
+        logOnce("fields", "CONTRACT: field names unreadable, using the ones of game 0.28.2")
+        return
+    end
+    fieldsRead = true
+    for k, old in pairs(FIELDS) do
+        if not found[k] then log("CONTRACT: field %s not found in this game version", k)
+        elseif found[k] ~= old then
+            log("CONTRACT: field %s renamed by the game: %s", k, found[k])
+            FIELDS[k] = found[k]
+        end
+    end
+end
+
+-- object's Contract -> plain table { Map = 0, NoMap = false, ... }, nil if a field is unreadable
+function readContract(owner)
+    local c = valid(owner) and readProp(owner, "Contract") or nil
+    if c == nil then return nil end
+    local out = {}
+    for k, field in pairs(FIELDS) do
+        local v = readProp(c, field)
+        if type(v) ~= "number" and type(v) ~= "boolean" then
+            logOnce("read" .. k, "CONTRACT: field %s unreadable (%s)", k, type(v))
+            return nil
+        end
+        out[k] = v
+    end
+    return out
+end
+
+-- writes the map and every modifier, then reads back; returns true when everything was kept
+function writeContract(owner, want)
+    local c = valid(owner) and readProp(owner, "Contract") or nil
+    if c == nil then return false end
+    local ok, err = pcall(function()
+        c[FIELDS.Map] = want.Map
+        for _, m in ipairs(MODIFIERS) do c[FIELDS[m.key]] = want[m.key] end
+    end)
+    if not ok then logErr("writeContract", err) return false end
+    return sameDraw(readContract(owner), want)
+end
+
+function sameDraw(a, b)
+    if not a or not b or a.Map ~= b.Map then return false end
+    for _, m in ipairs(MODIFIERS) do if a[m.key] ~= b[m.key] then return false end end
+    return true
+end
+
+function describe(c)
+    local mods = {}
+    for _, m in ipairs(MODIFIERS) do if c[m.key] == m.on then mods[#mods + 1] = m.name end end
+    return string.format("%s, %s, danger %s, %d modifier(s): %s", mapName(c.Map),
+        TYPES[c.ContractType] or ("type " .. tostring(c.ContractType)), tostring(c.Difficulty), #mods,
+        #mods > 0 and table.concat(mods, " + ") or "none")
+end
