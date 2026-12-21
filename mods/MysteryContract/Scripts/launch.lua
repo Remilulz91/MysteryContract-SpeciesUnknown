@@ -127,6 +127,7 @@ HOOKS = {
     { path = DETAIL_PATH, fn = "Setup Contract Detail Page", run = onDetailSetup },
     { path = RECAP_PATH, fn = "SetupContractRecapPage", run = onRecapSetup },
     { path = MAPPAGE_PATH, fn = "SetupMapDetailPage", run = onMapPageSetup },
+    { path = BRIEF_PATH, fn = "Create Modifier List", run = onBriefSetup, only = "totalMystery" },
 }
 
 -- A class can be unloaded and loaded again (main menu -> lobby): the function has then another
@@ -136,8 +137,10 @@ function tryHooks()
     LAUNCH.tries = (LAUNCH.tries or 0) + 1
     for _, h in ipairs(HOOKS) do
         local full = h.path .. ":" .. h.fn
-        local f = safe(function() return StaticFindObject(full) end)
-        if not valid(f) then
+        local wanted = h.only == nil or cfg[h.only]
+        local f = wanted and safe(function() return StaticFindObject(full) end) or nil
+        if not wanted then   -- option off: nothing to hook
+        elseif not valid(f) then
             missing = missing + 1
             -- ~3 min: renamed by a game update? (tried again at every level start anyway)
             if LAUNCH.tries == 60 then log("HOOKS: %s not found", full) end
@@ -167,7 +170,7 @@ if not cfg.enabled then
     log("Disabled (enabled = false in config.lua)")
 else
     local lo, hi = modifierRange()
-    log("Draw: %d to %d modifiers%s", lo, hi, cfg.testOtherMap and " - TEST: always another map" or "")
+    log("Draw: %d to %d modifiers%s", lo, hi, (cfg.totalMystery and " - total mystery" or "") .. (cfg.testOtherMap and " - TEST: always another map" or ""))
     -- the lobby has just been loaded and its terminals have not started yet: last moment to hook
     -- the function that makes their list
     local ok1, err1 = pcall(RegisterInitGameStatePostHook, function()

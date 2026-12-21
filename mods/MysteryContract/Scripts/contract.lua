@@ -50,7 +50,7 @@ MAPS = {
     [1] = { name = "HGC Stormrock", level = "PolarMap" },
 }
 TYPES = { [0] = "Elimination", [1] = "Destruction", [2] = "Capture", [3] = "Extraction" }
-TYPE_DESTRUCTION = 1
+TYPE_DESTRUCTION, TYPE_CAPTURE = 1, 2
 
 function mapName(m) return MAPS[m] and MAPS[m].name or ("map " .. tostring(m)) end
 

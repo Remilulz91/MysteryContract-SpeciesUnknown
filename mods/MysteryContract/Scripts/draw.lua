@@ -48,10 +48,12 @@ end
 -- The card: a copy of one of the game's own contracts (so its objective, danger level and respawns
 -- go together and are allowed for this crew), without its modifiers. Every objective of the list
 -- has the same chance. The game's easiest contracts (danger 0) are left out.
-function drawCard(list)
+-- noCapture: capture contracts are left out (the shuttle has no containment cell yet).
+function drawCard(list, noCapture)
     local byType, types = {}, {}
     for _, c in ipairs(list) do
-        if c.Valid and not isMystery(c) and c.Difficulty >= 1 then
+        if c.Valid and not isMystery(c) and c.Difficulty >= 1
+            and not (noCapture and c.ContractType == TYPE_CAPTURE) then
             if not byType[c.ContractType] then
                 byType[c.ContractType] = {}
                 types[#types + 1] = c.ContractType

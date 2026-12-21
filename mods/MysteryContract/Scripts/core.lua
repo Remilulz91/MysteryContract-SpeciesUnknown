@@ -13,6 +13,7 @@ default("enabled", true)
 default("minModifiers", 1)
 default("maxModifiers", 6)
 default("modifiers", {})        -- a modifier missing from the list is drawn like the others
+default("totalMystery", false)
 default("language", "auto")
 default("testOtherMap", false)
 default("debugLogs", false)

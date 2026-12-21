@@ -9,6 +9,11 @@ return {
     minModifiers = 1,
     maxModifiers = 6,
 
+    -- false: the boards show the objective, the danger level and the respawn tickets, to choose your
+    --        equipment; only the map and the modifiers are secret
+    -- true:  total mystery, everything is "???" until the arrival
+    totalMystery = false,
+
     -- A modifier can be left out of the draw: set it to false
     modifiers = {
         PowerAtStart = true,             -- power activated
