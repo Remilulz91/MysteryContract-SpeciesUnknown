@@ -12,8 +12,7 @@ modifiers themselves are drawn at random when the shuttle leaves. Fifth mod of t
 
 ## Status
 
-**In development — no release yet.** Current step: v0.4, total mystery option and darker pictures, not
-tested in the game yet. The extra contract, the draw and the hidden map and modifiers (v0.3) work in
+**In development — no release yet.** Current step: v0.4.1, crash fix, not tested in the game yet. The extra contract, the draw and the hidden map and modifiers (v0.3) work in
 the game, solo. Diagnostic: `mods/MysteryContractDiag` (read-only, v0.1).
 
 ## Design goals
@@ -134,6 +133,9 @@ tools/                      install.bat (copy), install-dev.bat (link), uninstal
 
 _No release yet._ Development versions:
 
+- **0.4.1** — crash fix: the delayed work ran on another thread (`ExecuteWithDelay`), in the same Lua
+  memory as the hooks; the game closed when both ran at once (v0.4.0, in the lobby). Every timer now
+  runs on the game's thread (`ExecuteInGameThreadWithDelay`), one at a time per screen.
 - **0.4.0** — `totalMystery` option; the map pictures are darkened instead of removed (the light
   background of the frames showed); no capture without the containment cell.
 - **0.3.0** — the boards show "Mystery contract" and "???" (card, contract page, accepted contract,

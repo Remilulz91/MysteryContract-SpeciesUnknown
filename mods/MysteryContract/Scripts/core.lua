@@ -86,3 +86,32 @@ function shortName(o) return safe(function() return o:GetFName():ToString() end)
 function className(o) return shortName(safe(function() return o:GetClass() end)) end
 function fullName(o) return safe(function() return o:GetFullName() end) end
 function readProp(o, name) return safe(function() return o[name] end) end
+
+---------------------------------------------------------------------------
+-- Timers, on the game's own thread only
+---------------------------------------------------------------------------
+-- v0.4.1: ExecuteWithDelay and LoopAsync run their callback on another thread, with the same Lua
+-- memory as the hooks. When both ran at the same moment the game crashed (v0.4.0, crash dump:
+-- UE4SS.dll, Lua table read, second thread inside the same Lua state). Never use them here.
+LATER = {}   -- key -> true: a timer is already waiting for this work
+
+hasTimers = type(ExecuteInGameThreadWithDelay) == "function"
+
+-- fn once, in ms milliseconds; one waiting timer per key. Without the game thread timers (older
+-- UE4SS): at the next frame. To be called from a hook (the game's thread).
+function later(key, ms, fn)
+    if LATER[key] then return end
+    LATER[key] = true
+    local function run()
+        LATER[key] = nil
+        local ok, err = pcall(fn)
+        if not ok then logErr("later " .. key, err) end
+    end
+    local ok, err
+    if hasTimers then ok, err = pcall(ExecuteInGameThreadWithDelay, ms, run)
+    else ok, err = pcall(ExecuteInGameThread, run) end
+    if not ok then
+        LATER[key] = nil
+        logErr("timer " .. key, err)
+    end
+end

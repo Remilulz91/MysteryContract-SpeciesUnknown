@@ -182,12 +182,20 @@ else
         scheduleCheck(4000)
     end)
     if not ok2 then log("HOOKS: level change not watched: %s", tostring(err2)) end
-    LoopAsync(cfg.hookRetrySeconds * 1000, function()
-        if LAUNCH.done or (LAUNCH.tries or 0) >= 60 then return true end   -- the loop stops for good
-        ExecuteInGameThread(function()
-            local ok, err = pcall(tryHooks)
-            if not ok then logErr("hooks", err) end
-        end)
-        return false
-    end)
+    -- the hooks that can be set before the lobby; tried again until all are in, ~3 min at most
+    local function attempt()
+        local ok, err = pcall(tryHooks)
+        if not ok then logErr("hooks", err) end
+        return LAUNCH.done or (LAUNCH.tries or 0) >= 60
+    end
+    if hasTimers then
+        local function nextTry()
+            if not attempt() then later("hooks", cfg.hookRetrySeconds * 1000, nextTry) end
+        end
+        later("hooks", cfg.hookRetrySeconds * 1000, nextTry)
+        log("TIMERS: game thread")
+    else
+        ExecuteInGameThread(attempt)   -- then at every level start
+        log("TIMERS: not available in this UE4SS version, delayed checks run at once")
+    end
 end

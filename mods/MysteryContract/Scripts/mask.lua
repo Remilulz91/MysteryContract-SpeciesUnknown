@@ -361,14 +361,12 @@ end
 ---------------------------------------------------------------------------
 -- once more a moment later, in case the game writes something after its setup
 function again(widget, fn)
+    if not hasTimers then return end
     local e = entry(widget)
-    ExecuteWithDelay(250, function()
-        ExecuteInGameThread(function()
-            local w = live(e)
-            if not w then return end
-            local ok, err = pcall(fn, w)
-            if not ok then logErr("mask (again)", err) end
-        end)
+    if not e then return end
+    later("mask " .. e.path, 250, function()
+        local w = live(e)
+        if w then fn(w) end
     end)
 end
 

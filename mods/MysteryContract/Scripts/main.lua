@@ -1,8 +1,9 @@
--- MysteryContract v0.4.0 - Species: Unknown (UE4SS Lua)
+-- MysteryContract v0.4.1 - Species: Unknown (UE4SS Lua)
 -- Author: Remilulz_91
 --
 -- A contract whose map and modifiers are drawn at random when the shuttle leaves.
 --
+-- v0.4.1: crash fix: every timer runs on the game's thread (see core.lua, "Timers").
 -- v0.4: totalMystery option (objective, danger level and respawns hidden too); map pictures
 --       darkened instead of removed; no capture while the shuttle has no containment cell.
 -- v0.3: the boards show "Mystery contract" and "???" instead of a map that means nothing
@@ -13,12 +14,13 @@
 -- v0.1: the draw alone, applied to every contract.
 --
 -- Event-driven: the game tells us when it makes its contract list and when the shuttle
--- leaves. The only loop installs the hooks (a few StaticFindObject every 3 s) and stops once done.
+-- leaves. The only repeated work installs the hooks (a few StaticFindObject every 3 s) and stops
+-- once done.
 --
 -- The code is split into several files, loaded in this order into one shared environment (same
 -- layout as AlliedDefense and SkillTree): a name set at the top of a file is visible to the files
 -- loaded after it, and nothing leaks into other mods.
-local VERSION = "0.4.0"
+local VERSION = "0.4.1"
 local MOD = "MysteryContract"
 
 local FILES = { "core", "contract", "draw", "mask", "board", "launch" }

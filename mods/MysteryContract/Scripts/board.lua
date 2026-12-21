@@ -11,7 +11,7 @@
 
 TERMINAL_CLASS = "BP_ContractManagerTerminal_C"      -- the shuttle's one is a child class
 PAGE_CLASS = "WBP_Contract_ChoosePage_C"
-BOARD = { checking = false, retries = 0 }
+BOARD = { retries = 0 }
 
 function instances(cname)
     local out = {}
@@ -66,15 +66,7 @@ end
 -- Check, and plan B
 ---------------------------------------------------------------------------
 function scheduleCheck(ms)
-    if BOARD.checking then return end
-    BOARD.checking = true
-    ExecuteWithDelay(ms, function()
-        ExecuteInGameThread(function()
-            BOARD.checking = false
-            local ok, err = pcall(checkBoards)
-            if not ok then logErr("checkBoards", err) end
-        end)
-    end)
+    later("checkBoards", ms, checkBoards)
 end
 
 function checkBoards()
