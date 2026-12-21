@@ -436,16 +436,20 @@ function screens()
     return out
 end
 
--- "DESTINATION: / HSS Hawking / LOCATION: / UX-S03": the destination is recognised by the map's
--- name, the location is the next text that is not a heading.
+-- "DESTINATION / : / HSS Hawking / LOCATION / : / UX-S03": the destination is recognised by the
+-- map's name, the location is the first text after the next colon. The headings are never changed:
+-- the game writes them once (v0.4.3 hid the word "LOCATION" itself, and it stayed hidden).
 function dressScreen(w)
     local blocks, seen = textBlocks(w), {}
-    local dest, place = nil, nil
+    local dest, colon, place = nil, false, nil
     for i, b in ipairs(blocks) do
         local t = textOf(b)
         seen[i] = t
         if not dest and (isMapName(t) or t == TEXTS.unknown[1]) then dest = i
-        elseif dest and not place and t:find("%S") and not t:find(":%s*$") then place = i end
+        elseif dest and not place then
+            if t:find(":%s*$") then colon = true
+            elseif colon and t:find("%S") then place = i end
+        end
     end
     if not dest then return false, false, seen end
     return setText(blocks[dest], L(TEXTS.unknown)),
@@ -464,6 +468,9 @@ function dressScreens()
     -- (not filled by the game yet: looked at again at the next pass)
     if d and p then
         report("boarding screens", { destination = true, location = true })
+        local now = {}
+        for _, b in ipairs(textBlocks(list[1])) do now[#now + 1] = textOf(b) end
+        logOnce("boarding now", "MASK: boarding screens (%d) now show: %s", #list, table.concat(now, " / "))
     else SCREENS.bad = texts end
 end
 
@@ -477,7 +484,8 @@ function scanLeaks()
         if valid(b) and isMapName(textOf(b)) then
             local owner = safe(function() return b:GetOuter():GetOuter() end)
             local class = valid(owner) and className(owner) or "?"
-            if not SCAN_IGNORED[class] and not names[class] then
+            -- (WidgetBlueprintGeneratedClass: the model of a screen, not a screen)
+            if not SCAN_IGNORED[class] and class ~= "WidgetBlueprintGeneratedClass" and not names[class] then
                 names[class], n = true, n + 1
                 log("SCAN: %s shows \"%s\" (%s)", class, textOf(b), fullName(b) or "?")
                 if class:find("Shuttle", 1, true) or class:find("OnBoard", 1, true) then

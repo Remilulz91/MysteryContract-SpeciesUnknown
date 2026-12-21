@@ -1,8 +1,9 @@
--- MysteryContract v0.4.3 - Species: Unknown (UE4SS Lua)
+-- MysteryContract v0.4.4 - Species: Unknown (UE4SS Lua)
 -- Author: Remilulz_91
 --
 -- A contract whose map and modifiers are drawn at random when the shuttle leaves.
 --
+-- v0.4.4: "Boarding" screens: the location is hidden, not the word "Location".
 -- v0.4.3: the "Boarding" screens of the shuttle no longer show a destination and a location.
 -- v0.4.2: the brief of the lobby (top left, Tab) no longer shows a place and a bounty.
 -- v0.4.1: crash fix: every timer runs on the game's thread (see core.lua, "Timers").
@@ -22,7 +23,7 @@
 -- The code is split into several files, loaded in this order into one shared environment (same
 -- layout as AlliedDefense and SkillTree): a name set at the top of a file is visible to the files
 -- loaded after it, and nothing leaks into other mods.
-local VERSION = "0.4.3"
+local VERSION = "0.4.4"
 local MOD = "MysteryContract"
 
 local FILES = { "core", "contract", "draw", "mask", "board", "launch" }
