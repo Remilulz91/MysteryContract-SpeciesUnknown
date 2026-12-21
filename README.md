@@ -12,9 +12,9 @@ modifiers themselves are drawn at random when the shuttle leaves. Fifth mod of t
 
 ## Status
 
-**In development — no release yet.** Current step: v0.2, one mystery contract added to the boards,
-not tested in the game yet (the draw itself, v0.1, works in the game). Its card still looks like an
-ordinary contract without modifiers. Diagnostic: `mods/MysteryContractDiag` (read-only, v0.1).
+**In development — no release yet.** Current step: v0.3, map and modifiers hidden on the boards, not
+tested in the game yet. The extra contract and the draw (v0.2) work in the game, solo.
+Diagnostic: `mods/MysteryContractDiag` (read-only, v0.1).
 
 ## Design goals
 
@@ -32,11 +32,11 @@ ordinary contract without modifiers. Diagnostic: `mods/MysteryContractDiag` (rea
 
 1. Read-only diagnostic (done)
 2. Random draw applied to an existing contract (done)
-3. Mystery card on both boards (current step)
-4. Hidden map and modifiers, revealed on arrival
+3. Mystery card on both boards (done)
+4. Hidden map and modifiers, revealed on arrival (current step)
 5. Multiplayer tests, then GitHub release and Nexus Mods
 
-## How it works (0.2)
+## How it works (0.3)
 
 - **The card**: when the host's game makes its list of 20 contracts, the mod adds one more. It is a
   copy of one of the 20 (objective, danger level and respawns go together), without its modifiers.
@@ -44,13 +44,17 @@ ordinary contract without modifiers. Diagnostic: `mods/MysteryContractDiag` (rea
 - **The draw**: the chosen contract is kept by the game's own game instance, which survives the
   level change; the mission copies it on arrival. When the shuttle leaves the lobby, about 30 s
   before the level change, the mod writes the map, the modifiers and the bounty in it.
+- **The secret**: the boards show the mystery contract as "Mystery contract", location "???" without
+  its picture, "Modifiers: ???" and a bounty like "3750+" (the modifiers can only raise it). On
+  arrival, the shuttle's screen shows the drawn contract as usual.
 - The other contracts are left alone. Host only.
 - Never drawn together: no category 1 weapon + no category 2 weapon, low power + unstable power.
 - Destruction contracts stay on the HSS Hawking: none has been seen on HGC Stormrock.
 - On arrival the mod reads the mission's contract and logs `RESULT` in `MysteryContract.log`.
 
 Settings (`config.lua`): `minModifiers`, `maxModifiers`, `modifiers` (leave some out of the draw),
-`testOtherMap` (tests only: always another map than the one on the card), `enabled`.
+`language` ("auto", "en" or "fr"), `testOtherMap` (tests only: always another map than the one of
+the copied contract), `enabled`.
 
 | Modifier | Bounty | Modifier | Bounty |
 |---|---|---|---|
@@ -63,9 +67,8 @@ Settings (`config.lua`): `minModifiers`, `maxModifiers`, `modifiers` (leave some
 
 ## Known limits
 
-- The card, its details and the shuttle's screens show a map and no modifier: they do not say yet
-  that they will be drawn.
-- Multiplayer not tested.
+- Multiplayer not tested. A player without the mod should see an ordinary card with a map that means
+  nothing: the texts are drawn by each player's own game.
 
 ## Requirements
 
@@ -127,6 +130,8 @@ tools/                      install.bat (copy), install-dev.bat (link), uninstal
 
 _No release yet._ Development versions:
 
+- **0.3.0** — the boards show "Mystery contract" and "???" (card, contract page, accepted contract,
+  map page), in English or French like the game.
 - **0.2.0** — one mystery contract added to the boards, the others are ordinary again; objective
   and danger level drawn with the list; the bounty follows the drawn modifiers.
 - **0.1.0** — first version: the map, the number of modifiers and the modifiers are drawn when the

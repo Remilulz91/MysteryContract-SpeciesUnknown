@@ -1,11 +1,13 @@
--- MysteryContract v0.2.0 - Species: Unknown (UE4SS Lua)
+-- MysteryContract v0.3.0 - Species: Unknown (UE4SS Lua)
 -- Author: Remilulz_91
 --
 -- A contract whose map and modifiers are drawn at random when the shuttle leaves.
 --
+-- v0.3: the boards show "Mystery contract" and "???" instead of a map that means nothing
+--       (English or French, like the game).
 -- v0.2: one more contract on the boards, the only mystery one: its objective and danger level are
 --       drawn with the list, its map and modifiers when the shuttle leaves. The bounty follows
---       the draw. It still looks like an ordinary contract without modifiers.
+--       the draw.
 -- v0.1: the draw alone, applied to every contract.
 --
 -- Event-driven: the game tells us when it makes its contract list and when the shuttle
@@ -14,10 +16,10 @@
 -- The code is split into several files, loaded in this order into one shared environment (same
 -- layout as AlliedDefense and SkillTree): a name set at the top of a file is visible to the files
 -- loaded after it, and nothing leaks into other mods.
-local VERSION = "0.2.0"
+local VERSION = "0.3.0"
 local MOD = "MysteryContract"
 
-local FILES = { "core", "contract", "draw", "board", "launch" }
+local FILES = { "core", "contract", "draw", "mask", "board", "launch" }
 local Env = setmetatable({ VERSION = VERSION, MOD = MOD }, { __index = _G })
 MYSTERY_CONTRACT_ENV = Env   -- (each UE4SS mod has its own Lua state: only for tests / debugging)
 

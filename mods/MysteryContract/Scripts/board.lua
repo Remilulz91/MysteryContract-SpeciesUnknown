@@ -97,6 +97,8 @@ function checkBoards()
         log("CHECK: board page: %d contracts, %d cards, mystery card: %s", count(arr), count(cards),
             shown and ("no. " .. i) or "none")
         if count(cards) > 0 and not shown then good = false end
+        -- drawn before our hook was in: dressed now
+        if shown then pcall(dressCard, card) end
     end
     if #terminals == 0 then log("CHECK: no contract terminal") return end
     -- the save is loaded after the level: the list or the cards may not be there yet
@@ -141,6 +143,7 @@ function planB(terminals, pages)
             local data = readProp(w, "contractData")
             local ok = writeStruct(data, card)
             local ok2, err = pcall(function() w:Setup(data) end)
+            pcall(dressCard, w)
             log("PLAN B: card %s, redrawn: %s", ok and "kept" or "NOT KEPT", ok2 and "yes" or tostring(err))
         end
     end

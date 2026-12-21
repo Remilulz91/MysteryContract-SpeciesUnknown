@@ -123,16 +123,24 @@ HOOKS = {
     { path = GS_PATH, fn = "OnRep_Contract", run = onObject(onContractReceived) },
     { path = GI_PATH, fn = "OWNER_TravelToMission", run = onObject(onTravel) },
     { path = LIB_PATH, fn = "GenerateContracts", run = onContractsGenerated },
+    { path = CARD_PATH, fn = "Setup", run = onCardSetup },
+    { path = DETAIL_PATH, fn = "Setup Contract Detail Page", run = onDetailSetup },
+    { path = RECAP_PATH, fn = "SetupContractRecapPage", run = onRecapSetup },
+    { path = MAPPAGE_PATH, fn = "SetupMapDetailPage", run = onMapPageSetup },
 }
 
 -- A class can be unloaded and loaded again (main menu -> lobby): the function has then another
 -- address and is hooked again.
 function tryHooks()
     local missing = 0
+    LAUNCH.tries = (LAUNCH.tries or 0) + 1
     for _, h in ipairs(HOOKS) do
         local full = h.path .. ":" .. h.fn
         local f = safe(function() return StaticFindObject(full) end)
-        if not valid(f) then missing = missing + 1
+        if not valid(f) then
+            missing = missing + 1
+            -- ~3 min: renamed by a game update? (tried again at every level start anyway)
+            if LAUNCH.tries == 60 then log("HOOKS: %s not found", full) end
         else
             local a = safe(function() return f:GetAddress() end) or 0
             if LAUNCH.hooks[full] ~= a then
@@ -172,7 +180,7 @@ else
     end)
     if not ok2 then log("HOOKS: level change not watched: %s", tostring(err2)) end
     LoopAsync(cfg.hookRetrySeconds * 1000, function()
-        if LAUNCH.done then return true end   -- hooks in: the loop stops for good
+        if LAUNCH.done or (LAUNCH.tries or 0) >= 60 then return true end   -- the loop stops for good
         ExecuteInGameThread(function()
             local ok, err = pcall(tryHooks)
             if not ok then logErr("hooks", err) end

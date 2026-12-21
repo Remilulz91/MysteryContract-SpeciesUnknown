@@ -24,6 +24,9 @@ return {
         Turret = true,                   -- sentry turrets
     },
 
+    -- Language of the mod's texts: "auto" (follows the game), "en" or "fr"
+    language = "auto",
+
     -- TESTS ONLY (false in a release): always draw a map other than the one shown on the card
     testOtherMap = false,
 
