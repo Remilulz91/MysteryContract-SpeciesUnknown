@@ -12,8 +12,8 @@ modifiers themselves are drawn at random when the shuttle leaves. Fifth mod of t
 
 ## Status
 
-**In development — no release yet.** Current step: v0.5.0, two contracts on the boards, not
-tested in the game yet. Everything up to v0.4.4 works in the game, solo. Diagnostic: `mods/MysteryContractDiag` (read-only, v0.1).
+**In development — no release yet.** Current step: v0.5.1, multiplayer fix, not tested in the game yet.
+Everything up to v0.5.0 works in the game, solo and in multiplayer (host). Diagnostic: `mods/MysteryContractDiag` (read-only, v0.1).
 
 ## Design goals
 
@@ -137,6 +137,8 @@ tools/                      install.bat (copy), install-dev.bat (link), uninstal
 
 _No release yet._ Development versions:
 
+- **0.5.1** — multiplayer: the other players with the mod saw the drawn contract during the flight
+  (the draw is made by the host and reaches them at once): "???" now until the arrival, as for the host.
 - **0.5.0** — two contracts on the boards, the mystery one and a full random one, instead of the
   `totalMystery` option. `testNoCapture`, to test the draw without the containment cell.
 - **0.4.4** — boarding screens: the location is hidden, no longer the word "Location" itself.

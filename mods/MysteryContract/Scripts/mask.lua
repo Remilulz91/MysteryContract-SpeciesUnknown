@@ -385,7 +385,10 @@ function briefIsSecret(contract)
     if LAUNCH.arrived then return false end
     local gs = gameState()
     local level = gs and levelOf(gs) or "?"
-    return level == "LobbyMap" or level == "TravelMap"
+    if level == "LobbyMap" or level == "TravelMap" then return true end
+    -- another player's game: no draw here, the arrival ends the secret
+    if level ~= "?" and gs and not isHost(gs) then LAUNCH.arrived = true end
+    return false
 end
 
 -- The place and the bounty blocks are recognised by what they show (a map's name, an amount): the

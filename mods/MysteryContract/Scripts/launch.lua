@@ -55,7 +55,17 @@ end
 -- the shuttle is leaving the lobby
 function onLeaving(gs)
     if levelOf(gs) ~= "LobbyMap" then dlog("LAUNCH: event ignored in %s", levelOf(gs)) return end
-    if not isHost(gs) then log("LAUNCH: not the host, nothing drawn") return end
+    if not isHost(gs) then
+        -- v0.5.1: the host's draw reaches this game during the flight; kept secret until the arrival
+        local c = readProp(gs, "Contract")
+        if marked(c) then
+            LAUNCH.arrived, LAUNCH.total = false, markedTotal(c)
+            log("LAUNCH: not the host, %s: kept secret until the arrival",
+                LAUNCH.total and "full random contract" or "mystery contract")
+            startScreens()
+        else log("LAUNCH: not the host, nothing drawn") end
+        return
+    end
     local gi = gameInstance()
     if not gi then log("LAUNCH: game instance not found, nothing drawn") return end
     readFieldNames(gi)
@@ -88,8 +98,15 @@ end
 
 -- the mission's game state has received its contract
 function onContractReceived(gs)
-    if LAUNCH.arrived or not isHost(gs) then return end
+    if LAUNCH.arrived then return end
     local level = levelOf(gs)
+    if not isHost(gs) then
+        if level ~= "LobbyMap" and level ~= "TravelMap" and level ~= "?" then
+            LAUNCH.arrived = true
+            log("ARRIVED: level %s (not the host): the contract is shown", level)
+        end
+        return
+    end
     if level == "LobbyMap" or level == "TravelMap" or level == "?" then return end
     local got = readContract(gs)
     if not got or got.Valid ~= true then return end
