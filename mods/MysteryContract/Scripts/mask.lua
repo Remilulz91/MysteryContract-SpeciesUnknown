@@ -423,11 +423,7 @@ end
 ---------------------------------------------------------------------------
 -- Their own functions are not known by name: they are looked at every second instead, from the
 -- choice of the mystery contract to the arrival. No timer for an ordinary contract.
-SCREENS = { classes = { "UMG_OnBoardPlayers_Shuttle_C" }, found = {}, misses = 0, searches = 0, scanned = false }
-
--- widgets whose map names are normal (the other contracts) or already handled above
-SCAN_IGNORED = { WBP_ContractCard_C = true, WBP_Contract_DetailPage_C = true, WBP_Contract_RecapPage_C = true,
-    WBP_Contract_MapDetailsPage_C = true, UMG_ObjectiveList_C = true }
+SCREENS = { classes = { "UMG_OnBoardPlayers_Shuttle_C" }, found = {}, misses = 0, searches = 0, checked = false }
 
 function isMapName(t)
     for _, m in pairs(MAPS) do
@@ -493,32 +489,10 @@ function dressScreens()
     else SCREENS.bad = texts end
 end
 
--- Test versions: once per session, does another widget of the lobby still show a map's name?
--- One of the shuttle is hidden too, the others are only written in the log.
-function scanLeaks()
-    if SCREENS.scanned then return end
-    SCREENS.scanned = true
-    local n, names = 0, {}
-    for _, b in ipairs(safe(function() return FindAllOf("TextBlock") end) or {}) do
-        if valid(b) and isMapName(textOf(b)) then
-            local owner = safe(function() return b:GetOuter():GetOuter() end)
-            local class = valid(owner) and className(owner) or "?"
-            -- (WidgetBlueprintGeneratedClass: the model of a screen, not a screen)
-            if not SCAN_IGNORED[class] and class ~= "WidgetBlueprintGeneratedClass" and not names[class] then
-                names[class], n = true, n + 1
-                log("SCAN: %s shows \"%s\" (%s)", class, textOf(b), fullName(b) or "?")
-                if class:find("Shuttle", 1, true) or class:find("OnBoard", 1, true) then
-                    local known = false
-                    for _, c in ipairs(SCREENS.classes) do known = known or c == class end
-                    if not known then
-                        SCREENS.classes[#SCREENS.classes + 1] = class
-                        SCREENS.found, SCREENS.searches = {}, 0
-                    end
-                end
-            end
-        end
-    end
-    log("SCAN: %s", n == 0 and "no other screen shows a map" or (n .. " other screen(s) show a map"))
+-- Once per lobby visit, a few seconds after the choice: were the screens found and changed?
+function checkScreens()
+    if SCREENS.checked then return end
+    SCREENS.checked = true
     if #SCREENS.found == 0 then log("MASK: boarding screens: not found")
     elseif SCREENS.bad and not logged["maskboarding screens"] then
         log("MASK: boarding screens: NOT CHANGED, texts found: %s", SCREENS.bad)
@@ -540,12 +514,12 @@ function watchScreens()
 end
 
 function startScreens()
-    SCREENS.searches, SCREENS.misses = 0, 0
+    SCREENS.searches, SCREENS.misses, SCREENS.checked = 0, 0, false
     later("screens", 250, watchScreens)
-    if hasTimers then later("scan", 3000, function()
+    if hasTimers then later("check screens", 3000, function()
         local gs = gameState()
         local c = gs and readProp(gs, "Contract") or nil
-        if c ~= nil and briefIsSecret(c) then scanLeaks() end
+        if c ~= nil and briefIsSecret(c) then checkScreens() end
     end) end
 end
 

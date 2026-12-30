@@ -1,7 +1,10 @@
 # Mystery Contract — Species: Unknown
 
-**A contract you accept without knowing what awaits you.** The map, the number of modifiers and the
-modifiers themselves are drawn at random when the shuttle leaves. Fifth mod of the series, after
+![Mystery Contract](media/MysteryContract_header_1300x372.png)
+
+**A contract you accept without knowing what awaits you.** Two extra contracts on the contract
+boards: their map, the number of modifiers and the modifiers themselves are drawn at random when the
+shuttle leaves, and stay secret until you land. Fifth mod of the series, after
 [Allied Defense](https://www.nexusmods.com/speciesunknown/mods/22),
 [LightSense](https://www.nexusmods.com/speciesunknown/mods/21),
 [Skill Tree](https://github.com/Remilulz91/SkillTree-SpeciesUnknown) and
@@ -9,35 +12,68 @@ modifiers themselves are drawn at random when the shuttle leaves. Fifth mod of t
 
 > **UE4SS Lua**, no Unreal Engine tooling required.
 > Author: **Remilulz_91** — © 2026 Remilulz_91, all rights reserved.
+>
+> **Download:** [GitHub Releases](https://github.com/Remilulz91/MysteryContract-SpeciesUnknown/releases)
+> · Nexus Mods (link added once published)
 
-## Status
+![The two contracts](media/MysteryContract_contracts_1920x1080.png)
 
-**In development — no release yet.** Current step: v0.5.1, multiplayer fix, not tested in the game yet.
-Everything up to v0.5.0 works in the game, solo and in multiplayer (host). Diagnostic: `mods/MysteryContractDiag` (read-only, v0.1).
+## The two contracts
 
-## Design goals
+| | Mystery contract (no. 21) | 100% random contract (no. 22) |
+|---|---|---|
+| Objective, danger level, respawn tickets | shown | ??? |
+| Map | ??? | ??? |
+| Modifiers (1 to 6 by default) | ??? | ??? |
+| Bounty | base + "+" (e.g. 4500+) | ??? |
 
-- **Two contracts added** to the contract boards (hangar and shuttle), a mystery one and a full
-  random one: the crew chooses on the board.
-- **Two draws when the shuttle leaves**, just before the mission loads: the map, then how many
-  modifiers (between a minimum and a maximum, 1 to 6 by default), then which ones.
-- **Only what the game already has**: its maps and its released modifiers. Unreleased modifiers left
-  in the game files are never drawn.
-- **No impossible pair**: modifiers the game never puts together are not drawn together.
-- **Mystery contract**: objective and danger level shown on the card, to choose the equipment; map
-  and modifiers stay "???" until the arrival. **Full random contract**: everything is "???".
-- **Host only**, if the tests confirm it. The game's save is never touched.
+Everything is revealed when the mission loads. The bounty follows the drawn modifiers, as in the
+game. Shown in English or French, like the game.
 
-## Roadmap
+## Requirements
 
-1. Read-only diagnostic (done)
-2. Random draw applied to an existing contract (done)
-3. Mystery card on both boards (done)
-4. Hidden map and modifiers, revealed on arrival (done)
-5. Mystery contract and full random contract side by side (current step)
-6. Multiplayer tests, then GitHub release and Nexus Mods
+- Species: Unknown (UE 5.7)
+- **RE-UE4SS experimental build** (the stable 3.0.1 release does not support UE 5.7),
+  plus the UE5.7 signature file from Nexus ("UE4SS Signatures for Species Unknown").
+- Mods are loaded through their `enabled.txt` file — no need to edit `mods.txt`.
+- Installing any mod locks public lobbies (game rule since 0.25): solo / private games only.
 
-## How it works (0.5)
+## Multiplayer
+
+- **The host draws the mission**: only the host needs the mod for it to work. Everyone lands on the
+  same map, with the same modifiers and the same bounty (tested with a friend, with and without the mod).
+- **To keep the surprise, every player needs the mod.** A player without it sees the copied
+  contract on the boards (a map and a type that mean nothing, the draw has not happened yet), then
+  the real mission as soon as the shuttle takes off.
+- When a friend hosts, the mod must be installed on **their** PC for the extra contracts to appear.
+
+## Install
+
+### From a release (players)
+
+1. Download `MysteryContract-vX.Y.Z.zip` from the
+   [Releases page](https://github.com/Remilulz91/MysteryContract-SpeciesUnknown/releases) or Nexus Mods.
+2. Extract it into the UE4SS `Mods` folder, e.g.
+   `...\Species Unknown\SpeciesUnknown\Binaries\Win64\ue4ss\Mods\`
+   so that you get `ue4ss\Mods\MysteryContract\enabled.txt` and `ue4ss\Mods\MysteryContract\Scripts\`.
+3. Launch the game. `MysteryContract.log` appears in the mod folder.
+
+### From the sources (development)
+
+```bat
+tools\install-dev.bat    :: links the mods into ue4ss\Mods (edits are live, logs land in the project)
+tools\install.bat        :: copies them instead
+tools\uninstall.bat
+```
+
+If the game folder is not found automatically:
+
+```bat
+set SU_MODS_DIR=D:\SteamLibrary\steamapps\common\Species Unknown\SpeciesUnknown\Binaries\Win64\ue4ss\Mods
+tools\install-dev.bat
+```
+
+## How it works
 
 - **The cards**: when the host's game makes its list of 20 contracts, the mod adds two more. Each is
   a copy of one of the 20 (objective, danger level and respawns go together), without its modifiers;
@@ -54,14 +90,14 @@ Everything up to v0.5.0 works in the game, solo and in multiplayer (host). Diagn
   second at the screens in front of the shuttle's seats and hides their destination and location.
 - **Capture contracts** need the shuttle's containment cell: while the host has not unlocked it,
   a contract drawn as a capture is drawn again as something else.
-- The other contracts are left alone. Host only.
+- The other contracts are left alone. The game's save is never touched.
 - Never drawn together: no category 1 weapon + no category 2 weapon, low power + unstable power.
 - Destruction contracts stay on the HSS Hawking: none has been seen on HGC Stormrock.
 - On arrival the mod reads the mission's contract and logs `RESULT` in `MysteryContract.log`.
 
 Settings (`config.lua`): `mysteryContract` and `fullRandomContract` (each card on or off), `minModifiers`, `maxModifiers`, `modifiers` (leave some out of the draw),
-`language` ("auto", "en" or "fr"), `testNoCapture` (tests only: as if the cell was locked), `testOtherMap` (tests only: always another map than the one of
-the copied contract), `enabled`.
+`language` ("auto", "en" or "fr"), `enabled`. Tests only (leave them `false`): `testNoCapture` (as if
+the cell was locked), `testOtherMap` (always another map than the one of the copied contract).
 
 | Modifier | Bounty | Modifier | Bounty |
 |---|---|---|---|
@@ -72,70 +108,36 @@ the copied contract), `enabled`.
 | No category 2 weapon | +500 | Sentry turrets | +500 |
 | No weapon beep | +300 | | |
 
-## Known limits
+## Known limitations
 
-- Multiplayer not tested. A player without the mod should see an ordinary card with a map that means
-  nothing: the texts are drawn by each player's own game.
-
-## Requirements
-
-- Species: Unknown (UE 5.7)
-- **RE-UE4SS experimental build** (the stable 3.0.1 release does not support UE 5.7),
-  plus the UE5.7 signature file from Nexus ("UE4SS Signatures for Species Unknown").
-- Mods are loaded through their `enabled.txt` file — no need to edit `mods.txt`.
-- Installing any mod locks public lobbies (game rule since 0.25): solo / private games only.
-
-## Install from the sources (development)
-
-```bat
-tools\install-dev.bat    :: links the mods into ue4ss\Mods (edits are live, logs land in the project)
-tools\install.bat        :: copies them instead
-tools\uninstall.bat
-```
-
-If the game folder is not found automatically:
-
-```bat
-set SU_MODS_DIR=D:\SteamLibrary\steamapps\common\Species Unknown\SpeciesUnknown\Binaries\Win64\ue4ss\Mods
-tools\install-dev.bat
-```
-
-## Diagnostic (MysteryContractDiag)
-
-The log is written next to the mod: `ue4ss\Mods\MysteryContractDiag\MysteryContractDiag_<date>.log`
-(the project folder with install-dev).
-
-| Keys | Action |
-|---|---|
-| Ctrl+F1 | Data scan: contract fields, enums, modifier tables, functions (short freeze) |
-| Ctrl+F2 | Boards scan: every contract the game holds, boards and widgets (short freeze) |
-| Ctrl+F3 | Marker in the log |
-| Ctrl+F4 | Watcher ON/OFF: every change of every contract, up to the mission |
-| Ctrl+F5 | Function spy ON/OFF: contract and launch functions, in order |
-
-**Test 1 (solo, host, no function spy)**
-
-1. In the lobby, open the main board, then Ctrl+F1 and Ctrl+F2.
-2. At the shuttle's board: Ctrl+F2.
-3. Ctrl+F4 (watcher ON), choose a contract, Ctrl+F3, then leave with the shuttle.
-4. Once the mission has loaded: Ctrl+F2, then Ctrl+F4 (watcher OFF).
-
-**Test 2 (after a game restart)**: same as step 3 with Ctrl+F5 before choosing the contract, and
-Ctrl+F5 again as soon as the mission has loaded. Hooks kept during a level change may close the game:
-the log is written line by line, nothing is lost.
+- Players without the mod see the copied contract before departure, then the real mission during
+  the flight (see Multiplayer).
+- The capture protection (no capture while the host has not unlocked the containment cell) was
+  tested with `testNoCapture`, not yet with a save where the cell is really locked.
+- Destruction contracts are never sent to HGC Stormrock (none exists there in the game).
+- Every game update may rename classes/functions: if the extra contracts are missing, look in
+  `MysteryContract.log` for `HOOKS: ... not found` or `NOT CHANGED` lines.
 
 ## Project layout
 
 ```
-mods/MysteryContractDiag/   read-only diagnostic (moved to archive/ once the mod works)
-mods/MysteryContract/       the mod
-tools/                      install.bat (copy), install-dev.bat (link), uninstall.bat, find-mods.bat
-.github/workflows/          release.yml: a pushed tag vX.Y.Z builds the release zip
+mods/MysteryContract/         the mod
+media/                        header and presentation images (Nexus, GitHub)
+archive/MysteryContractDiag/  read-only diagnostic used to study the game (Ctrl+F1..F5), not shipped
+tools/                        install.bat (copy), install-dev.bat (link), uninstall.bat, find-mods.bat
+.github/workflows/            release.yml: a pushed tag vX.Y.Z builds the release zip
 ```
 
 ## Changelog
 
-_No release yet._ Development versions:
+- **1.0.0** — first release. Two contracts on the boards (hangar and shuttle): the mystery contract
+  (objective and danger level shown, map and modifiers secret) and the 100% random contract
+  (everything secret). Map and 1 to 6 modifiers drawn when the shuttle leaves, bounty updated,
+  everything revealed on arrival, including for the other players who have the mod. No capture
+  without the containment cell. Tested in solo and in multiplayer (host + friend, with and without
+  the mod) without crash. The test-only scan of the lobby screens (`SCAN` log lines) is removed.
+
+Development versions:
 
 - **0.5.1** — multiplayer: the other players with the mod saw the drawn contract during the flight
   (the draw is made by the host and reaches them at once): "???" now until the arrival, as for the host.
