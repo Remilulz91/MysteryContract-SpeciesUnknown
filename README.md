@@ -14,7 +14,7 @@ shuttle leaves, secret until you land. Or take the 100% random one. Fifth mod of
 > Author: **Remilulz_91** — © 2026 Remilulz_91, all rights reserved.
 >
 > **Download:** [GitHub Releases](https://github.com/Remilulz91/MysteryContract-SpeciesUnknown/releases)
-> · Nexus Mods (link added once published)
+> · [Nexus Mods](https://www.nexusmods.com/speciesunknown/mods/41)
 
 ![The contracts](media/MysteryContract_contracts_1920x1080.png)
 
