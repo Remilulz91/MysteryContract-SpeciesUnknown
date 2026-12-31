@@ -46,7 +46,7 @@ function newDraw(gi, gs, base, why)
     local want, count, n = drawContract(base)
     LAUNCH.want, LAUNCH.total = want, isTotal(base)
     log("---------------- LAUNCH ----------------")
-    log("CHOSEN: %s: %s", LAUNCH.total and "full random contract" or "mystery contract", describe(base))
+    log("CHOSEN: %s: %s", kindName(base.TimeLimit), describe(base))
     log("DRAWN:  %s", describe(want))
     if n < count then log("DRAW: %d modifiers wanted, only %d available", count, n) end
     applyDraw(gi, gs, why)
@@ -61,7 +61,7 @@ function onLeaving(gs)
         if marked(c) then
             LAUNCH.arrived, LAUNCH.total = false, markedTotal(c)
             log("LAUNCH: not the host, %s: kept secret until the arrival",
-                LAUNCH.total and "full random contract" or "mystery contract")
+                kindName(readProp(c, FIELDS.TimeLimit)))
             startScreens()
         else log("LAUNCH: not the host, nothing drawn") end
         return

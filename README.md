@@ -2,9 +2,9 @@
 
 ![Mystery Contract](media/MysteryContract_header_1300x372.png)
 
-**A contract you accept without knowing what awaits you.** Two extra contracts on the contract
-boards: their map, the number of modifiers and the modifiers themselves are drawn at random when the
-shuttle leaves, and stay secret until you land. Fifth mod of the series, after
+**A contract you accept without knowing what awaits you.** Extra contracts on the contract boards:
+pick an objective and a danger level, and the map and the modifiers are drawn at random when the
+shuttle leaves, secret until you land. Or take the 100% random one. Fifth mod of the series, after
 [Allied Defense](https://www.nexusmods.com/speciesunknown/mods/22),
 [LightSense](https://www.nexusmods.com/speciesunknown/mods/21),
 [Skill Tree](https://github.com/Remilulz91/SkillTree-SpeciesUnknown) and
@@ -16,18 +16,23 @@ shuttle leaves, and stay secret until you land. Fifth mod of the series, after
 > **Download:** [GitHub Releases](https://github.com/Remilulz91/MysteryContract-SpeciesUnknown/releases)
 > · Nexus Mods (link added once published)
 
-![The two contracts](media/MysteryContract_contracts_1920x1080.png)
+![The contracts](media/MysteryContract_contracts_1920x1080.png)
 
-## The two contracts
+## The contracts
 
-| | Mystery contract (no. 21) | 100% random contract (no. 22) |
+| | Mystery contract (one per objective) | 100% random contract |
 |---|---|---|
-| Objective, danger level, respawn tickets | shown | ??? |
-| Map | ??? | ??? |
+| Objective | shown (extraction, elimination, capture, destruction) | ??? |
+| Danger level | shown | ??? |
+| Respawn tickets | shown | ??? |
+| Map | ??? (destruction: always HSS Hawking) | ??? |
 | Modifiers (1 to 6 by default) | ??? | ??? |
-| Bounty | base + "+" (e.g. 4500+) | ??? |
+| Starting bounty | shown | ??? |
+| Estimated bounty | ??? (it would give the modifiers away) | ??? |
 
-Everything is revealed when the mission loads. The bounty follows the drawn modifiers, as in the
+Up to five extra cards (no. 21 to 25). A mystery contract is missing on a day when the game offers
+no contract of that objective; the capture one is locked, like the game's own captures, while the
+host has not unlocked the shuttle's containment cell. Everything is revealed when the mission loads. The bounty follows the drawn modifiers, as in the
 game. Shown in English or French, like the game.
 
 ## Requirements
@@ -75,27 +80,30 @@ tools\install-dev.bat
 
 ## How it works
 
-- **The cards**: when the host's game makes its list of 20 contracts, the mod adds two more. Each is
-  a copy of one of the 20 (objective, danger level and respawns go together), without its modifiers;
-  the two are drawn separately. Plan B if the game draws no card for them: the last contracts of
+- **The cards**: when the host's game makes its list of 20 contracts, the mod adds up to five. Each
+  is a copy of one of the 20 (objective, danger level and respawns go together), without its
+  modifiers: a mystery contract is copied from a contract of its own objective, the full random one
+  from any contract. Each card is drawn separately. Plan B if the game draws no card for them: the last contracts of
   the list become ours.
 - **The draw**: the chosen contract is kept by the game's own game instance, which survives the
   level change; the mission copies it on arrival. When the shuttle leaves the lobby, about 30 s
   before the level change, the mod writes the map, the modifiers and the bounty in it.
-- **The secret**: the boards show the mystery contract as "Mystery contract", location "???" without
-  its picture, "Modifiers: ???" and a bounty like "3750+" (the modifiers can only raise it). On
-  arrival, the shuttle's screen shows the drawn contract as usual.
-- **Full random contract**: objective, danger level, respawn tickets and bounty are "???" too, on the boards and in the brief (Tab) of the lobby.
+- **The secret**: the boards show a mystery contract as "Mystery contract" with its objective, its
+  danger level and its respawn tickets; location "???" without its picture, "Modifiers: ???" and
+  estimated bounty "???". On arrival, the shuttle's screen shows the drawn contract as usual.
+- **Full random contract**: objective and respawn tickets are "???" too, on the boards and in the brief (Tab) of the lobby.
 - **Boarding screens**: from the choice of the mystery contract to the arrival, the mod looks once per
   second at the screens in front of the shuttle's seats and hides their destination and location.
 - **Capture contracts** need the shuttle's containment cell: while the host has not unlocked it,
-  a contract drawn as a capture is drawn again as something else.
+  the random capture card is locked by the game, and the full random contract is never a capture.
 - The other contracts are left alone. The game's save is never touched.
 - Never drawn together: no category 1 weapon + no category 2 weapon, low power + unstable power.
-- Destruction contracts stay on the HSS Hawking: none has been seen on HGC Stormrock.
+- Destruction contracts stay on the HSS Hawking: the game has none on HGC Stormrock yet. One line to
+  change (`DESTRUCTION_MAPS` in `draw.lua`) once it has.
 - On arrival the mod reads the mission's contract and logs `RESULT` in `MysteryContract.log`.
 
-Settings (`config.lua`): `mysteryContract` and `fullRandomContract` (each card on or off), `minModifiers`, `maxModifiers`, `modifiers` (leave some out of the draw),
+Settings (`config.lua`): `randomExtraction`, `randomElimination`, `randomCapture`,
+`randomDestruction`, `fullRandomContract` (each card on or off), `minModifiers`, `maxModifiers`, `modifiers` (leave some out of the draw),
 `language` ("auto", "en" or "fr"), `enabled`. Tests only (leave them `false`): `testNoCapture` (as if
 the cell was locked), `testOtherMap` (always another map than the one of the copied contract).
 
@@ -112,9 +120,10 @@ the cell was locked), `testOtherMap` (always another map than the one of the cop
 
 - Players without the mod see the copied contract before departure, then the real mission during
   the flight (see Multiplayer).
-- The capture protection (no capture while the host has not unlocked the containment cell) was
-  tested with `testNoCapture`, not yet with a save where the cell is really locked.
-- Destruction contracts are never sent to HGC Stormrock (none exists there in the game).
+- The capture protection was tested with `testNoCapture`, not yet with a save where the cell is
+  really locked.
+- Destruction contracts are never sent to HGC Stormrock (none exists there in the game yet): the
+  random destruction's map is "???" but always the HSS Hawking.
 - Every game update may rename classes/functions: if the extra contracts are missing, look in
   `MysteryContract.log` for `HOOKS: ... not found` or `NOT CHANGED` lines.
 
@@ -130,6 +139,10 @@ tools/                        install.bat (copy), install-dev.bat (link), uninst
 
 ## Changelog
 
+- **1.1.0** — the mystery contract becomes four: one per objective (extraction, elimination,
+  capture, destruction). Objective, danger level and respawn tickets shown; map, modifiers and
+  estimated bounty secret until you land. The 100% random contract does not change. A card is missing on a day
+  when the game offers no contract of its objective. Idea: a friend's suggestion.
 - **1.0.0** — first release. Two contracts on the boards (hangar and shuttle): the mystery contract
   (objective and danger level shown, map and modifiers secret) and the 100% random contract
   (everything secret). Map and 1 to 6 modifiers drawn when the shuttle leaves, bounty updated,

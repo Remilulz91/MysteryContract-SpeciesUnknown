@@ -1,8 +1,10 @@
--- MysteryContract v1.0.0 - Species: Unknown (UE4SS Lua)
+-- MysteryContract v1.1.0 - Species: Unknown (UE4SS Lua)
 -- Author: Remilulz_91
 --
 -- A contract whose map and modifiers are drawn at random when the shuttle leaves.
 --
+-- v1.1.0: one mystery contract per objective (danger level and respawn tickets shown, map,
+--       modifiers and estimated bounty secret) instead of the single mystery contract.
 -- v1.0.0: first release (test-only scan of the lobby screens removed).
 -- v0.5.1: multiplayer: the other players with the mod no longer see the drawn contract during
 --       the flight.
@@ -28,7 +30,7 @@
 -- The code is split into several files, loaded in this order into one shared environment (same
 -- layout as AlliedDefense and SkillTree): a name set at the top of a file is visible to the files
 -- loaded after it, and nothing leaks into other mods.
-local VERSION = "1.0.0"
+local VERSION = "1.1.0"
 local MOD = "MysteryContract"
 
 local FILES = { "core", "contract", "draw", "mask", "board", "launch" }

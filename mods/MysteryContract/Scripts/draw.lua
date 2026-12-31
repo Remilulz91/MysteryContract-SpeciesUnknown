@@ -26,10 +26,11 @@ function conflicts(key, taken)
     return false
 end
 
--- Destruction contracts stay on the Hawking: none was ever seen on Stormrock, whose level may
--- have nothing to destroy
+-- Destruction contracts stay on the Hawking: the game has none on Stormrock yet (0.28.2). When it
+-- has, add 1 to this list.
+DESTRUCTION_MAPS = { 0 }
 function drawMap(base)
-    if base.ContractType == TYPE_DESTRUCTION then return 0 end
+    if base.ContractType == TYPE_DESTRUCTION then return DESTRUCTION_MAPS[math.random(#DESTRUCTION_MAPS)] end
     local list = {}
     for m in pairs(MAPS) do
         if not (cfg.testOtherMap and m == base.Map) then list[#list + 1] = m end
@@ -48,12 +49,15 @@ end
 -- The card: a copy of one of the game's own contracts (so its objective, danger level and respawns
 -- go together and are allowed for this crew), without its modifiers. Every objective of the list
 -- has the same chance. The game's easiest contracts (danger 0) are left out.
--- mark: the kind of card (KINDS). noCapture: capture contracts are left out (the shuttle has no
--- containment cell yet).
+-- mark: the kind of card (KINDS); a kind with an objective is copied from a contract of that
+-- objective only (nil when the list has none). noCapture: capture contracts are left out (the
+-- shuttle has no containment cell yet).
 function drawCard(list, mark, noCapture)
+    local kind = KIND_BY_MARK[mark] or {}
     local byType, types = {}, {}
     for _, c in ipairs(list) do
         if c.Valid and not isMystery(c) and c.Difficulty >= 1
+            and (kind.type == nil or c.ContractType == kind.type)
             and not (noCapture and c.ContractType == TYPE_CAPTURE) then
             if not byType[c.ContractType] then
                 byType[c.ContractType] = {}
@@ -65,7 +69,7 @@ function drawCard(list, mark, noCapture)
     if #types == 0 then return nil end
     local choice = byType[types[math.random(#types)]]
     -- test: always a capture first, so that the second draw is seen every time
-    if cfg.testNoCapture and not noCapture then choice = byType[TYPE_CAPTURE] or choice end
+    if cfg.testNoCapture and not noCapture and kind.type == nil then choice = byType[TYPE_CAPTURE] or choice end
     local base, out = choice[math.random(#choice)], {}
     for k, v in pairs(base) do out[k] = v end
     out.MaxBounty = base.MaxBounty - modifiersBounty(base)

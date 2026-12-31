@@ -1,6 +1,7 @@
--- MysteryContract / mask.lua - What the lobby's boards show of our two contracts.
--- Mystery contract: the objective, the danger level and the respawn tickets stay visible (to choose the
--- equipment). Full random contract ("total" in this file): they are "???" too.
+-- MysteryContract / mask.lua - What the lobby's boards show of our contracts.
+-- Mystery contracts (one per objective): the objective, the danger level, the respawn tickets and
+-- the starting bounty stay visible; the map, the modifiers and the estimated bounty (it gives the
+-- modifiers away) are "???". Full random contract ("total" in this file): everything is "???".
 --
 -- Its contract holds a map (the one of the contract it was copied from) but the real one is drawn
 -- at departure: the boards show "Mystery contract" and "???" instead. Display only, each screen is
@@ -126,9 +127,8 @@ function darkIf(w, dark)
     return true
 end
 
--- full random: the danger level can be read in the bounty
-function dressBounty(w, total)
-    if not total then return openBounty(w) end
+-- the modifiers can be read in the estimated bounty: "???" for all our contracts (1.0: "3750+")
+function dressBounty(w)
     local t = textOf(w)
     if not t then return false end
     if t:find("???", 1, true) then return true end
@@ -166,8 +166,7 @@ end
 
 function marked(contract)
     if contract == nil then return false end
-    local t = readProp(contract, FIELDS.TimeLimit)
-    return t == MARK or t == MARK_TOTAL
+    return isOurMark(readProp(contract, FIELDS.TimeLimit))
 end
 
 function markedTotal(contract)
@@ -190,13 +189,14 @@ function dressCard(card)
     local mystery, total = marked(data), markedTotal(data)
     local picture = darkIf(readProp(card, "Bg_Img"), mystery)
     local icon = hideIf(readProp(card, "contractType_CardIcon"), total)
-    local icons = hideIf(readProp(card, "modifiers_wbox"), total)   -- danger level, respawns
+    local box = readProp(card, "modifiers_wbox")   -- danger level, respawns
+    local icons = hideIf(box, total)
     if not mystery then return end
     detectLanguage(textOf(readProp(card, "contract_type_txt")))
     report(total and "card (full random)" or "card", {
         title = setText(readProp(card, "map_name_txt"), titleOf(total)),
         picture = picture,
-        bounty = dressBounty(readProp(card, "bounty_amout_txt"), total),   -- (the game's own spelling)
+        bounty = dressBounty(readProp(card, "bounty_amout_txt")),   -- (the game's own spelling)
         objective = not total or setText(readProp(card, "contract_type_txt"), L(TEXTS.unknown)),
         icons = icon and icons,
     })
@@ -263,7 +263,7 @@ function unknownLine(page, wanted)
     return ok1 and ok2
 end
 
--- full random: "Difficulty (Danger II)" -> "Difficulty: ???", same for the respawn tickets
+-- "Difficulty (Danger II)" -> "Difficulty: ???", same for the respawn tickets (full random)
 function hideLines(page)
     local box = readProp(page, "modifiers_scroll_box")
     if not valid(box) then return false end
@@ -272,7 +272,8 @@ function hideLines(page)
         local c = safe(function() return box:GetChildAt(i) end)
         local label = valid(c) and part(c, "label_txt") or nil
         local t = textOf(label)
-        if t and not t:find("???", 1, true) then
+        if t and not t:find("???", 1, true)
+            and t ~= TEXTS.modifiers[1] and t ~= TEXTS.modifiers[2] then
             local new, n = t:gsub("%s*%(.*%)%s*$", lang == "fr" and " : ???" or ": ???")
             all = setText(label, n == 1 and new or L(TEXTS.unknown)) and all
             all = setText(part(c, "amount_txt"), "+ ???") and all
@@ -295,15 +296,15 @@ function dressDetail(page, contract)
     report("contract page", {
         place = setText(readProp(page, "map_name_txt"), L(TEXTS.unknown)),
         picture = picture,
-        bounty = dressBounty(readProp(page, "bounty_estimated_value"), total),
+        bounty = dressBounty(readProp(page, "bounty_estimated_value")),
         modifiers = line,
+        start = not total or dressBounty(readProp(page, "starting_bounty_amount_txt")),   -- (objective)
+        lines = not total or hideLines(page),
     })
     if total then
         report("contract page (full random)", {
             objective = setText(readProp(page, "contract_type_txt"), L(TEXTS.unknown)),
             briefing = setText(readProp(page, "contract_type_description_txt"), L(TEXTS.briefing)),
-            start = dressBounty(readProp(page, "starting_bounty_amount_txt"), total),
-            lines = hideLines(page),
             icons = icon and side,
         })
     end
@@ -348,7 +349,7 @@ function dressRecap(page, contract)
     if not mystery then return false end
     report("accepted contract page", {
         place = setText(readProp(page, "location_value_txt"), L(TEXTS.unknown)),
-        bounty = dressBounty(readProp(page, "bounty_estimated_amount_txt"), total),
+        bounty = dressBounty(readProp(page, "bounty_estimated_amount_txt")),
     })
     if total then
         report("accepted contract page (full random)", {
@@ -398,7 +399,8 @@ function dressBrief(list, contract)
     -- after the draw the contract is not marked any more: the launch knows which one it was
     local total = mystery and (markedTotal(contract) or (not marked(contract) and LAUNCH.total))
     local icon = hideIf(readProp(list, "ImgContractType"), total)
-    local lines = hideIf(readProp(list, "WrapBox_Modifier"), total)
+    local wrap = readProp(list, "WrapBox_Modifier")
+    local lines = hideIf(wrap, total)
     if not mystery then return false end
     local place, bounty, seen = false, false, {}
     for _, b in ipairs(textBlocks(list)) do
@@ -408,7 +410,7 @@ function dressBrief(list, contract)
         for _, m in pairs(MAPS) do
             if t:lower():find(m.name:lower(), 1, true) then place = setText(b, L(TEXTS.unknown)) end
         end
-        if t:find("$", 1, true) then bounty = dressBounty(b, total) end
+        if t:find("$", 1, true) then bounty = dressBounty(b) end
     end
     if not place or not bounty then
         logOnce("brief texts", "MASK: brief: texts found: %s", table.concat(seen, " / "))

@@ -9,9 +9,14 @@ return {
     minModifiers = 1,
     maxModifiers = 6,
 
-    -- The two contracts added to the boards; false: not added
-    mysteryContract = true,     -- objective, danger level and respawn tickets shown, to choose
-                                -- your equipment; map and modifiers secret
+    -- The contracts added to the boards; false: not added.
+    -- One "Mystery contract" per objective: objective, danger level and respawn tickets shown;
+    -- map, modifiers and estimated bounty secret until the arrival. A card is missing on a day when the
+    -- game offers no contract of that objective.
+    randomExtraction = true,
+    randomElimination = true,
+    randomCapture = true,       -- locked by the game, like its own captures, without the containment cell
+    randomDestruction = true,   -- always on the HSS Hawking (the game has no destruction on Stormrock yet)
     fullRandomContract = true,  -- everything is "???" until the arrival
 
     -- A modifier can be left out of the draw: set it to false
@@ -35,8 +40,8 @@ return {
     -- TESTS ONLY (false in a release): always draw a map other than the one shown on the card
     testOtherMap = false,
 
-    -- TESTS ONLY (false in a release): act as if the containment cell was not unlocked. Both
-    -- contracts start as a capture, then must be drawn again as something else.
+    -- TESTS ONLY (false in a release): act as if the containment cell was not unlocked. The full
+    -- random contract starts as a capture, then must be drawn again as something else.
     testNoCapture = false,
 
     -- Logs (MysteryContract.log next to the mod)

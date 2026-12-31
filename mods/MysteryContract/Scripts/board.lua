@@ -1,4 +1,4 @@
--- MysteryContract / board.lua - Two more contracts on the boards (one per kind, see KINDS).
+-- MysteryContract / board.lua - Our contracts on the boards (one per kind, see KINDS).
 --
 -- The host's main terminal asks BP_Mission_FunctionLibrairy.GenerateContracts for its list, and the
 -- shuttle's terminal shows the same one. Our contracts are added to that list as the game hands it
@@ -57,11 +57,16 @@ function onContractsGenerated(_, _, _, contractsParam)
     for _, kind in ipairs(wantedKinds()) do
         if not mysteryIndex(list, kind.mark) then
             local card = drawCard(list, kind.mark)
-            if not card then log("BOARD: no contract to start from (%d in the list)", #list) return end
+            if not card then
+                log("BOARD: %s not added: no %s contract in the game's list today", kind.name,
+                    kind.type and TYPES[kind.type] or "usable")
+                goto continue
+            end
             local n = count(arr) + 1
             local ok = writeStruct(arr[n], card)   -- arr[n]: the list grows by one contract
             log("BOARD: %s added, no. %d of %d (%s): %s", kind.name, n, count(arr), ok and "kept" or "NOT KEPT", describe(card))
         end
+        ::continue::
     end
     scheduleCheck(2000)
 end
@@ -69,6 +74,17 @@ end
 ---------------------------------------------------------------------------
 -- Check, and plan B
 ---------------------------------------------------------------------------
+-- a kind whose objective the game did not offer today: no card, and that is fine
+function absentToday(list, kind)
+    if not list then return false end
+    for _, c in ipairs(list) do
+        if c.Valid and not isMystery(c) and c.Difficulty >= 1 and (kind.type == nil or c.ContractType == kind.type) then
+            return false
+        end
+    end
+    return true
+end
+
 function scheduleCheck(ms)
     later("checkBoards", ms, checkBoards)
 end
@@ -84,8 +100,10 @@ function checkBoards()
         local list = readList(arr)
         for _, kind in ipairs(wantedKinds()) do
             local i = mysteryIndex(list, kind.mark)
-            log("CHECK: %s: %d contracts, %s: %s", className(t), count(arr), kind.name, i and ("no. " .. i) or "none")
-            if not i then good = false end
+            local absent = not i and absentToday(list, kind)
+            log("CHECK: %s: %d contracts, %s: %s", className(t), count(arr), kind.name,
+                i and ("no. " .. i) or (absent and "none (no such contract today)" or "none"))
+            if not i and not absent then good = false end
         end
     end
     for _, p in ipairs(pages) do
@@ -96,9 +114,10 @@ function checkBoards()
             local card = i and i <= count(cards) and cards[i] or nil
             local data = valid(card) and readStruct(readProp(card, "contractData")) or nil
             local shown = data ~= nil and data.TimeLimit == kind.mark
+            local absent = not i and absentToday(list, kind)
             log("CHECK: board page: %d contracts, %d cards, card of the %s: %s", count(arr), count(cards),
-                kind.name, shown and ("no. " .. i) or "none")
-            if count(cards) > 0 and not shown then good = false end
+                kind.name, shown and ("no. " .. i) or (absent and "none (no such contract today)" or "none"))
+            if count(cards) > 0 and not shown and not absent then good = false end
             -- drawn before our hook was in: dressed now
             if shown then pcall(dressCard, card) end
         end
@@ -131,9 +150,10 @@ function planB(terminals, pages)
     if n <= #kinds or not list then log("PLAN B: no contract yet, nothing done") return end
     for k, kind in ipairs(kinds) do
         local i, card = n - #kinds + k, drawCard(list, kind.mark)
-        if not card then log("PLAN B: no contract to start from") return end
-        log("PLAN B: contract no. %d becomes the %s: %s", i, kind.name, describe(card))
-        placeCard(i, card, terminals, pages, "PLAN B")
+        if card then
+            log("PLAN B: contract no. %d becomes the %s: %s", i, kind.name, describe(card))
+            placeCard(i, card, terminals, pages, "PLAN B")
+        else log("PLAN B: %s: no such contract to start from", kind.name) end
     end
 end
 
@@ -169,14 +189,15 @@ function placeCard(n, card, terminals, pages, why)
 end
 
 -- A capture needs the shuttle's containment cell: without it the game locks the card, and the
--- contract could not be chosen. Known only once the save is loaded: checked here.
+-- contract could not be chosen. Known only once the save is loaded: checked here. Only for the
+-- full random contract: the random capture card is locked by the game like its own capture cards.
 function checkCapture(terminals, pages)
     if cfg.testNoCapture then log("CAPTURE: TEST, as if the containment cell was not unlocked")
     elseif readProp(pages[1], "CaptureUnlocked") ~= false then return end
     local list = readList(readProp(terminals[1], "generatedContracts"))
     for _, kind in ipairs(wantedKinds()) do
         local i = mysteryIndex(list, kind.mark)
-        if i and list[i].ContractType == TYPE_CAPTURE then
+        if i and kind.type == nil and list[i].ContractType == TYPE_CAPTURE then
             local card = drawCard(list, kind.mark, true)
             if not card then log("CAPTURE: not unlocked, no other contract to start from") return end
             log("CAPTURE: not unlocked, %s drawn again: %s", kind.name, describe(card))

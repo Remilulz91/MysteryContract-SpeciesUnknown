@@ -85,19 +85,32 @@ end
 
 -- Our contracts are recognised by TimeLimit: the game sets this field to 0 on every contract and
 -- does not use it. Back to 0 when the contract is drawn: a mission never sees it.
-MARK, MARK_TOTAL = 9191, 9192
+-- v1.1: one mystery contract per objective (type = ContractType: objective and respawn tickets
+-- shown, danger level, map, modifiers and bounty secret) and the full random one (everything secret).
+MARK_TOTAL = 9192
 -- one card per kind, in this order after the game's own ones
 KINDS = {
-    { mark = MARK, name = "mystery contract", option = "mysteryContract" },
+    { mark = 9193, type = 3, name = "random extraction", option = "randomExtraction" },
+    { mark = 9194, type = 0, name = "random elimination", option = "randomElimination" },
+    { mark = 9195, type = 2, name = "random capture", option = "randomCapture" },
+    { mark = 9196, type = 1, name = "random destruction", option = "randomDestruction" },
     { mark = MARK_TOTAL, name = "full random contract", option = "fullRandomContract" },
 }
+KIND_BY_MARK = {}
+for _, k in ipairs(KINDS) do KIND_BY_MARK[k.mark] = k end
+function kindName(mark) return KIND_BY_MARK[mark] and KIND_BY_MARK[mark].name or "contract" end
+function isOurMark(t) return KIND_BY_MARK[t] ~= nil end
 function wantedKinds()
     local out = {}
-    for _, k in ipairs(KINDS) do if cfg[k.option] ~= false then out[#out + 1] = k end end
+    for _, k in ipairs(KINDS) do
+        -- (1.0 setting: mysteryContract = false turns the four objective cards off)
+        local off = cfg[k.option] == false or (k.type ~= nil and cfg.mysteryContract == false)
+        if not off then out[#out + 1] = k end
+    end
     return out
 end
 function isTotal(c) return c ~= nil and c.TimeLimit == MARK_TOTAL end
-function isMystery(c) return c ~= nil and (c.TimeLimit == MARK or c.TimeLimit == MARK_TOTAL) end
+function isMystery(c) return c ~= nil and isOurMark(c.TimeLimit) end
 
 function modifiersBounty(c)
     local sum = 0
